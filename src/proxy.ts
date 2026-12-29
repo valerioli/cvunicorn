@@ -17,6 +17,21 @@ const generatedSitePaths: Record<string, { slug: string; style: string }> = {
 export function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.toLowerCase().split(":")[0] ?? "";
   const pathname = request.nextUrl.pathname;
+  // Static demo only. The competition packet and the authorized broker stay on the operator's machines.
+  if (host === "membrane.cvunicorn.com") {
+    const assets = new Set(["/app.css","/app.js","/boot.js","/index.html","/model.js","/lab.js","/read.js","/chi_sim.traineddata.gz","/eng.traineddata.gz","/jszip.min.js","/pdf.min.mjs","/pdf.worker.min.mjs","/tesseract-core-lstm.wasm.js","/tesseract.min.js","/worker.min.js","/OCR-CORE-LICENSE.txt","/OCR-LICENSE.txt","/worker.min.js.LICENSE.txt","/tesseract.min.js.LICENSE.txt","/JSZIP-LICENSE.txt","/PDFJS-LICENSE.txt","/bridge.js","/connect.html"]);
+    if (pathname !== "/" && !assets.has(pathname)) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/membrane" + (pathname === "/" ? "/index.html" : pathname);
+    const response = NextResponse.rewrite(url);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    response.headers.set("X-Frame-Options", "DENY");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    return response;
+  }
   // Dedicated, static entertainment H5. Keep the main product and portfolio hosts unchanged.
   if (host === "maths.cvunicorn.com") {
     return NextResponse.redirect(new URL(`https://adhd.questant.app${pathname}${request.nextUrl.search}`), 308);
