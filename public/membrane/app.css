@@ -123,3 +123,6 @@ dialog[open]{width:var(--dock);top:0;left:auto;right:0;bottom:0;position:fixed;z
 }
 
 @media(min-width:901px){.docked .tabs{padding-inline:6px;gap:4px;flex-wrap:wrap}.docked .tabs button{font-size:13px;padding:10px 5px}.docked #bar>div{height:62px}.docked #bar .brand{margin-right:8px}.docked #bar nav{height:62px}}
+
+.cells thead th:not(:first-child){left:auto}.cells thead th:first-child{z-index:3}.cells tbody th{z-index:1}
+.machine small.limits{padding:4px 7px;background:#f1f5fb;color:#25486f;border-left:2px solid #aac9f2;margin:5px 0 0;line-height:1.42}.machine.current small.limits{background:white}.tri section:first-child small .link{color:white;min-height:18px}

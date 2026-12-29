@@ -273,7 +273,7 @@ function showGrid(sheets,where){
  let first=ref?+ref.match(/\d+/)[0]:+rn||1;
  let start=Math.max(0,data.findIndex(r=>r[0]>=first)-150);
  table.innerHTML=tbl('行|'+Array.from({length:n},(_,i)=>colStr(i+1)).join('|'),data.slice(start,start+650).map(([k,r])=>'<tr><th>'+k+'</th>'+Array.from({length:n},(_,i)=>r[i+1]||'<td data-cell="'+colStr(i+1)+k+'" class="'+(colStr(i+1)+k===ref?'target':'')+'"></td>').join('')+'</tr>').join(''),'cells')+(n<cols||data.length>650?note('当前只显示局部，下载原表查看全部。'):'');
- const box=table.querySelector('.tablewrap'),pos=table.querySelector('.target');if(pos){box.scrollLeft=pos.offsetLeft-box.clientWidth*.38;box.scrollTop=pos.offsetTop-box.clientHeight*.37}
+ const box=table.querySelector('.tablewrap'),pos=table.querySelector('.target');if(pos){let row=pos.parentElement.cells,first=pos.cellIndex,w=row[0].offsetWidth;while(first>1&&pos.offsetLeft+pos.offsetWidth-row[first-1].offsetLeft<=box.clientWidth-w-40&&pos.cellIndex-first<2)first--;box.scrollLeft=Math.max(0,row[first].offsetLeft-w);box.scrollTop=pos.offsetTop-box.clientHeight*.37}
  table.onclick=e=>{let t=e.target.closest('td');if(t){table.querySelectorAll('.target').forEach(x=>x.classList.remove('target'));t.classList.add('target');$('gpos').textContent=name+' · '+t.dataset.cell+'　'+t.innerText}}
 }
 function printText(i){
@@ -677,7 +677,7 @@ function redrawR(){
  return '<div class="between zoneTitle"><h2>'+s+'　'+rs.length+'</h2><small>12/21　 ·　12/28　 ·　01/04　 ·　01/11　　浅色未排明</small></div>'+rs.map(({x,i})=>{
  let [id,name,org,use,lim,status,plan]=x,hot=id===sp[0],why=nmp&&/NMP/.test(lim)&&/禁|拒|未投/.test(lim)?'介质受限':id==='P03'&&mm&&(mm>1600||mm<800)?'幅宽超界':id==='X01'&&temp>1200?'温度待证':'',days=new Set();
  if(db.base)for(let m of plan.matchAll(/(\d{2})\s*(?:至\s*(\d{2})\s*)?日/g)){for(let d=+m[1];d<=+(m[2]||m[1]);d++)days.add(d)}
- return '<div class="machine '+(hot?'current':'')+'"><div>'+btn(id+'　'+name,'res',i,'link long')+(db.base?sourceBtn(28,findSpot(id),'排期原表'):'')+'<small>'+enc(use)+'</small></div><div>'+tag(why||status,why?'bad':'')+(id==='P03'?bar('幅宽',mm,1600,mm+'/1600'):id==='X01'?bar('温度',1200,temp||1200,'≥1200℃'):'')+'</div><div><div class="week">'+Array.from({length:28},(_,j)=>'<i class="'+(days.has(j+21)?/清|维护|改造/.test(status)?'busy':'busy2':'')+'"></i>').join('')+'</div><small>'+enc(plan)+'</small></div></div>'
+ return '<div class="machine '+(hot?'current':'')+'"><div>'+btn(id+'　'+name,'res',i,'link long')+(db.base?sourceBtn(28,findSpot(id).replace(/ B(\d+)$/,' H$1'),'排期原表'):'')+'<small>'+enc(use)+'</small></div><div>' +tag(why||status,why?'bad':'')+'<small class="limits">'+enc(lim||'工况待核')+'</small>'+(id==='P03'?bar('幅宽',mm,1600,mm+'/1600'):id==='X01'?bar('温度',1200,temp||1200,'≥1200℃'):'')+'</div><div><div class="week">'+Array.from({length:28},(_,j)=>'<i class="'+(days.has(j+21)?/清|维护|改造/.test(status)?'busy':'busy2':'')+'"></i>').join('')+'</div><small>'+enc(plan)+'</small></div></div>'
  }).join('')
  }).join('')
 }
