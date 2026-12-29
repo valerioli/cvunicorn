@@ -21,7 +21,7 @@ let used=new Set(),rows=[];
 for(let x of r){if(used.has(x.line)||rows.some(y=>y.dim===x.dim))continue;used.add(x.line);rows.push(x)}
 return rows}
 async function fileHash(data){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(x=>x.toString(16).padStart(2,'0')).join('')}
-const nodes=(d,t)=>Array.from(d.getElementsByTagNameNS('*',t)),xml=t=>new DOMParser().parseFromString(t,'application/xml'),txt=(d,t)=>nodes(d,t).map(x=>x.textContent).join('');
+const nodes=(d,t)=>Array.from(d.getElementsByTagNameNS('*',t)),xml=t=>{let doc=new DOMParser().parseFromString(t.replace(/^\uFEFF/,'').trimStart(),'application/xml');if(doc.querySelector('parsererror'))throw Error('文档内部结构损坏');return doc},txt=(d,t)=>nodes(d,t).map(x=>x.textContent).join('');
 function decoder(data){try{return new TextDecoder('utf-8',{fatal:true}).decode(data)}catch{return new TextDecoder('gb18030').decode(data)}}
 function guard(z,limit=35000000){
 let items=Object.values(z.files);if(items.length>2500||items.reduce((n,e)=>n+(e._data?.uncompressedSize||0),0)>limit)throw Error('压缩包解压量超过演练上限，请分批。')}

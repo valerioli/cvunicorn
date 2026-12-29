@@ -12,7 +12,7 @@ const sheet=$('sheet'),storeKey='membrane-poc-v6'+(window.onsite?'-offline':''),
 function snack(s){clearTimeout(toastTimer);$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').textContent='',4200)}
 function get(){return db.cases.find(c=>c.id===cur)||db.cases[0]}
 function begin(raw){
-db=raw||demo();rev=db.rev||'';mode=db.label;cur=db.cases.find(c=>c.id.endsWith('102'))?.id||db.cases[0]?.id;
+db=raw||demo();if(db.base)prepareRows();rev=db.rev||'';mode=db.label;cur=db.cases.find(c=>c.id.endsWith('102'))?.id||db.cases[0]?.id;
 role=0;tab=0;flt=0;q='';view='desk';boardFilter=0;
 }
 function save(action,ref=cur){
@@ -33,12 +33,12 @@ begin(raw||(window.onsite?structuredClone(window.onsite):null));
 }
 window.addEventListener('storage',async e=>{if(e.key===storeKey){if(sheet.open||view==='print'){stale=true;location.reload()}else{const before=[role,view,cur,tab];await load();[role,view,cur,tab]=before;if(!db.cases.some(x=>x.id===cur))cur=db.cases[0]?.id;render()}}});
 function panel(t,html,foot='',key=''){
-drawerKey=key;if(!sheet.open)focusEl=document.activeElement;
+$('toast').textContent='';drawerKey=key;if(!sheet.open)focusEl=document.activeElement;
 sheet.innerHTML='<div class="dhead between"><div><div class="tiny">模拟　/　'+roles[role]+'</div><h2>'+enc(t)+'</h2></div><div class="tools">'+inp('dockWidth',parseFloat(document.body.style.getPropertyValue('--dock'))||44,'range','min=34 max=60 aria-label="调节核验宽度"')+btn(pinDock?'已固定':'固定','pin')+btn('全屏','full')+'<button aria-label="关闭" class="ghost" data-do="close">'+icon('close')+'</button></div></div><div class="dcontent stack" style="display:block">'+html+'<p id="err" class="red" role="alert"></p></div><div class="dfoot">'+(foot||btn('完成','close'))+'</div>';
 if(!sheet.open)sheet.show();document.body.classList.add('docked');sheet.querySelector('.dcontent').scrollTop=0;
 }
 function close(){if(lastPdf){lastPdf.destroy().catch(()=>{});lastPdf=null}job++;previewSeq++;cursorToken++;document.body.classList.remove('docked');sheet.classList.remove('wide');pinDock=false;if(stale)return location.reload();sheet.close();sheet.replaceChildren();drawerKey='';focusEl?.focus({preventScroll:true})}
-function err(s){if(!$('err')||!sheet.open)return snack(s);$('err').innerText=s;$('err').scrollIntoView({block:'nearest'})}
+function err(s){if($('draftErr')&&(!sheet.open||document.activeElement?.closest('#draftPane'))){$('draftErr').innerText=s;$('draftErr').scrollIntoView({block:'nearest'});return}if(!$('err')||!sheet.open)return snack(s);$('err').innerText=s;$('err').scrollIntoView({block:'nearest'})}
 sheet.oncancel=e=>{e.preventDefault();close()};
 function commit(s,id){close();if(!matches().includes(get())){flt=0;q=''}save(s,id);render();snack(s)}
 function manager(){return role===0||role===4}
@@ -69,7 +69,7 @@ return '<div class="headcase"><div class="between"><div class="grow"><div class=
 (expert?'':summaryBox(c,p,r))+'</div>'+
 '<div class="leadact"><div class="grow"><b>'+enc(expert?'独立判断，不展示其他评委意见':s?s.route+' · '+s.label:(s?.owner||'项目经理')+'　·　'+(review?'当前处置 '+r.label:'下一步'))+'</b><div class="sub">'+enc(expert?'资料核对完毕后，在本人选票中提交。':s?s.next:review?r.msg:p?.ask||r.msg)+'</div></div>'+(expert?'':btn('核验行动包','sop',Math.max(0,c.facts.indexOf(p)),'link'))+btn(expert?'我的选票':s?(s.board?'查看服务':'办理处置'):review?'查看评审':p?'核对证据':'核资格',expert?'tab':s?'transfer':review?'tab':p?'fact':'tab',expert||review||!p?1:c.facts.indexOf(p),'primary')+'</div>'+
 '<div class="tabs">'+[manager()?'八维证据':'核验材料','资格与评审','团队与资料','主体与线索','条件推演','跟进记录','工程复算','市场尽调','原档案'].map((s,i)=>!manager()&&i>=3?'':btn(s,'tab',i,tab===i?'on':'')).join('')+'</div>'+
-(tab===1?reviewPane(c):tab===2?profile(c):tab===3?river(c)+rights(c)+trail(c)+(c.links||c.id!=='M-031'?'':investigate(c)):tab===6?workshop(c):tab===7?market(c):tab===8?cabinet(c)+deltas(c)+mosaic(c):tab===4?modelView(c,b):tab===5?logPane(c):(expert?dimensions(c,b,expert):heat(c,b)+archiveFacts(c)+deltas(c)+engineering(c)+dimensions(c,b,expert)))
+(tab===1?reviewPane(c):tab===2?profile(c):tab===3?river(c)+rights(c)+trail(c)+(investigate(c)):tab===6?workshop(c):tab===7?market(c):tab===8?cabinet(c)+deltas(c)+mosaic(c):tab===4?modelView(c,b):tab===5?logPane(c):(expert?dimensions(c,b,expert):heat(c,b)+archiveFacts(c)+deltas(c)+engineering(c)+dimensions(c,b,expert)))
 }
 function dimensions(c,b,expert){
 let held=halt(c,b);let ds=b.ds.slice().sort((a,b)=>Number(b.lead?.kind==='bad')-Number(a.lead?.kind==='bad')||a.i-b.i);
@@ -111,11 +111,23 @@ return a+'</div>'}
 function resetRound(c,why){
 if(c.votes&&Object.keys(c.votes).length||c.dec){(c.history||=[]).push({votes:c.votes,dec:c.dec,track:c.track,reason:c.reason,gates:c.gates,time:iso(),why});c.round=(c.round||1)+1}
 c.votes={};c.dec=null;c.verified=false;c.revisit=null}
+function editInPlace(title,form,foot,key){
+ if(sheet.open)close();let c=get(),target=$('detail');if(!target)return;
+ let anchors=(c.docs||[]).map(i=>{let f=c.facts.find(t=>t.doc===i);return sourceBtn(i,f?.loc||'',db.docs[i].file,c.facts.indexOf(f))}).join('');
+ target.innerHTML='<section class="inset editHere" id="draftPane" data-mode="'+key+'"><div class="between"><h2>'+enc(title)+'</h2>'+btn('取消填写','cancelForm')+'</div><div class="editGrid"><div>'+form+'<p class="red" id="draftErr" role="alert"></p>'+foot+'</div><aside><b>对照材料 · '+c.docs.length+'</b>'+anchors+'</aside></div></section>';
+ target.scrollIntoView({block:'start'})
+}
+function moveDeal(){
+ let panel=$('detail'),body=sheet.querySelector('.dcontent'),foot=sheet.querySelector('.dfoot');
+ if(drawerKey!=='deal'||!panel||!body)return;
+ panel.innerHTML='<section class="inset editHere" id="draftPane" data-mode="deal"><div class="between"><h2>合作与验证费用</h2>'+btn('取消填写','cancelForm')+'</div></section>';
+ let draft=$('draftPane');$('err').id='draftErr';draft.append(...body.childNodes,...foot.childNodes);close();panel.scrollIntoView({block:'start'})
+}
 function gate(c){
-panel('轨道与资格 · '+c.id,'<div class="stack">'+lab('复核轨道',sel('track',['I 轨 · 概念验证 TRL 2–3','II 轨 · 中试产业化 TRL 4–5'],c.track==='II'?1:0))+note('任一明确否决先停止评分。缺材料标待补。轨道、依据或门槛改变后重开轮次，已有票封存。')+gates.map((x,i)=>'<div class="between" id="gr'+i+'" '+(i>4&&c.track==='I'?'hidden':'')+'><b>'+x+'</b>'+sel('g'+i,['未核','通过','待补','否决'],Math.max(0,['未核','通过','待补','否决'].indexOf(c.gates?.[i])))+'</div>').join('')+lab('资格依据与轨道理由',area('reason',c.reason,'列明已核材料、实质否决或待补凭证'))+lab('复核 TRL',inp('trl',c.checked||c.trl,'number','min="1" max="9" step="1"'))+'</div>',btn('确认本轮资格','saveGate','','primary'),'gate')}
+editInPlace('轨道与资格 · '+c.id,'<div class="stack">'+lab('复核轨道',sel('track',['I 轨 · 概念验证 TRL 2–3','II 轨 · 中试产业化 TRL 4–5'],c.track==='II'?1:0))+note('任一明确否决先停止评分。缺材料标待补。轨道、依据或门槛改变后重开轮次，已有票封存。')+gates.map((x,i)=>'<div class="between" id="gr'+i+'" '+(i>4&&c.track==='I'?'hidden':'')+'><b>'+x+'</b>'+sel('g'+i,['未核','通过','待补','否决'],Math.max(0,['未核','通过','待补','否决'].indexOf(c.gates?.[i])))+'</div>').join('')+lab('资格依据与轨道理由',area('reason',c.reason,'列明已核材料、实质否决或待补凭证'))+lab('复核 TRL',inp('trl',c.checked||c.trl,'number','min="1" max="9" step="1"'))+'</div>',btn('确认本轮资格','saveGate','','primary'),'gate')}
 function ballot(c){
 const [ns,ws]=criteria[c.track];
-panel(roles[role]+' · '+c.id,'<div class="stack">'+note('独立盲评，各维均需填写 0 至 10 分，最小间隔为 0.5。提交后不能改票。')+tbl('维度|权重|本人评估',ns.map((s,i)=>tr(s,ws[i]+'%',inp('s'+i,'','number','step="0.5" min="0" max="10" required aria-label="'+s+'"'))).join(''),'scoreform')+lab('判断依据与保留意见',area('memo'))+'<label class="check"><input type="checkbox" id="clear">确认无须回避，并已独立判断</label></div>',btn('提交选票','sendVote','','primary'))}
+editInPlace(roles[role]+' · '+c.id,'<div class="stack">'+note('独立盲评，各维均需填写 0 至 10 分，最小间隔为 0.5。提交后不能改票。')+tbl('维度|权重|本人评估',ns.map((s,i)=>tr(s,ws[i]+'%',inp('s'+i,'','number','step="0.5" min="0" max="10" required aria-label="'+s+'"'))).join(''),'scoreform')+lab('判断依据与保留意见',area('memo'))+'<label class="check"><input type="checkbox" id="clear">确认无须回避，并已独立判断</label></div>',btn('提交选票','sendVote','','primary'),'vote')}
 function jsonVotes(c){
 panel('导入本轮三张选票',note('仅导入当前项目的模拟票。核对票号、项目编号、评审角色、评审代号及单项分。本人已提交的轮次不可覆盖。')+'<div class="stack margin">'+lab('标准选票 JSON','<input type="file" id="ticketfile" accept=".json">')+btn('下载空白模板','blankVote')+'</div>',btn('核对并导入','receiveVotes','','primary'))}
 async function receiveVotes(c){
@@ -140,18 +152,46 @@ panel('已签认 · '+c.id,'<div class="stack"><h2>'+enc(r.label+' · '+r.route)
 
 
 const reportStates=['未提交','编制中','复核中','退回补充','已签收'];
+
+function prepareRows(){
+ const lines=db.docs[112]?.text.split('\n')||[];
+ for(let r of db.board){
+ let base=lines.find(x=>x.startsWith('跟进台账 ')&&x.includes(r.id));if(!base)continue;
+ r.records=lines.filter(x=>/^(跟进日志|阶段评审记录) /.test(x)&&x.includes(r.id)).map(l=>{
+ let [_,name,at]=l.match(/^(\S+) A(\d+) /)||[],obj={};for(let y of l.split(' | ')){let m=y.match(/(?:^| )([A-Z])\d+ (.+)/);if(m)obj[m[1]]=m[2]}
+ return {name,at,fields:obj}
+ });
+ let reviewed=r.records.filter(x=>x.name==='阶段评审记录').at(-1)?.fields;
+ r.original??=base.match(/ F\d+ (\d+-\d+-\d+)/)?.[1]||r.due;
+ r.stageNote=reviewed?reviewed.D+' · '+reviewed.G:'尚无阶段评审';
+ r.station??=r.coord||r.risk;
+ let tech=r.reports?.length?r.gate+' 已收件':reviewed?.D==='结题'?'结题已签收':'未单列';
+ if(r.tech==='待核')r.tech=tech;
+ if(r.market==='待核')r.market='未单列';
+ for(let s of [r.tech,r.market])if(!reportStates.includes(s))reportStates.push(s)
+ }}
+function fileTrail(r){
+ return (r.reports||[]).map(i=>sourceBtn(i,'第1页',r.gate+' 阶段报告')).join('')
+}
+function activityRows(r){
+ if(!r.records)return (r.logs||[]).map(t=>'<div class="line">'+enc(t)+'</div>').join('');
+ return '<p class="sub">跟进台账未单列的双报告不推断为通过。阶段签收和评审结论单独记录。</p>'+r.records.map(({name,at,fields:x})=>{
+ let evalRow=name==='阶段评审记录';
+ return '<div class="line">'+sourceBtn(112,name+' '+(evalRow?'G':'H')+at,name+' · 第'+at+'行')+'<b>'+enc(evalRow?[x.D,x.G,x.F].join('　'):[x.B,x.E,x.G].join('　'))+'</b><p>'+enc([x.H,x.I,x.J,x.K,x.L].filter(Boolean).join(' · '))+'</p></div>'
+ }).join('')
+}
 function board(){
 const rows=db.board.map((v,i)=>({...v,i,...light(v)})),show=rows.filter(x=>(!meeting||['红','黄'].includes(x.label))&&(!boardFilter||x.label===['','红','黄','绿','待补'][boardFilter]));
 let filters=['全部','红','黄','绿','待补'].map((s,i)=>btn(s+' '+(i?rows.filter(x=>x.label===s).length:rows.length),'bf',i,boardFilter===i?'on':'')).join('');
 let h=pageTop('服务看板',db.base?'快照 '+db.base:'模拟项目 · 独立双报告',btn(meeting?'内部全量':'主任周例会','meeting','','primary')+btn('项目方预览','portal',show[0]?.i??-1)+btn(gallery?'台账视图':'阶段视图','gallery','','','cols')+btn('导出台账','exportBoard','','','file'))+'<div class="between tools" style="margin-bottom:17px"><div class="chips">'+filters+'</div>'+btn('预警口径','lights','','link')+'</div>';
 h+=loadBars();if(meeting)return h+meetingPlan(show);if(!gallery)return h+'<div class="panel">'+tbl('项目|流程 / 技术|预警|责任岗|下次交付|技术报告|市场报告',show.map(r=>tr(btn(r.title,'bo',r.i,'link long')+'<div class="caseID">'+enc(r.id)+'</div>','M'+r.m+' / '+enc(r.gate),tag(r.label+' · '+r.why,r.kind),enc(r.owner),enc(r.task),enc(r.tech),enc(r.market))).join(''))+'</div>';
-return h+'<div class="boardwrap"><div class="board">'+stages.map((s,j)=>{let items=show.filter(x=>byStage(x.m)===j).sort((a,b)=>['红','黄','待补','绿'].indexOf(a.label)-['红','黄','待补','绿'].indexOf(b.label));return '<div class="lane"><h3>'+s+tag(items.length)+'</h3>'+items.map(r=>'<button class="tile panel" data-do="bo" data-arg="'+r.i+'"><span class="between">'+tag(r.label+' · '+r.why,r.kind)+'<span class="tiny">流程 M'+r.m+'</span></span><b>'+enc(r.title)+'</b>'+lanes(r)+'<span class="sub">'+enc(r.task)+'</span><span class="tiny">'+enc(r.owner)+' · '+enc(r.due||'待排期')+'</span><span style="border-top:1px solid #e3e9f3;padding-top:8px" class="tiny">技术 '+enc(r.tech)+'　市场 '+enc(r.market)+'</span></button>').join('')+(!items.length?empty('本阶段无匹配项目'):'')+'</div>'}).join('')+'</div></div><p class="foot">设备故障等关键阻断优先于日期偏差。工作流编号与技术门禁分别记录。</p>'}
+return h+'<div class="boardwrap"><div class="board">'+stages.map((s,j)=>{let items=show.filter(x=>byStage(x.m)===j).sort((a,b)=>['红','黄','待补','绿'].indexOf(a.label)-['红','黄','待补','绿'].indexOf(b.label));return '<div class="lane"><h3>'+s+tag(items.length)+'</h3>'+items.map(r=>'<div class="stageItem"><button class="tile panel" data-do="bo" data-arg="'+r.i+'"><span class="between">'+tag(r.label+' · '+r.why,r.kind)+'<span class="tiny">流程 M'+r.m+'</span></span><b>'+enc(r.title)+'</b>'+lanes(r)+'<span class="sub">'+enc(r.task)+'</span><span class="tiny">'+enc(r.stageNote||r.owner)+'</span><span style="border-top:1px solid #e3e9f3;padding-top:8px" class="tiny">技术 '+enc(r.tech)+'　市场 '+enc(r.market)+'</span></button><div class="rowRefs">'+boardOrigins(r)+fileTrail(r)+'</div></div>').join('')+(!items.length?empty('本阶段无匹配项目'):'')+'</div>'}).join('')+'</div></div><p class="foot">设备故障等关键阻断优先于日期偏差。工作流编号与技术门禁分别记录。</p>'}
 function boardOpen(i){
 const r=db.board[i],l=light(r);if(!r)return;
 panel(r.title,'<div class="stack"><div class="between"><b>'+enc(r.id)+'</b>'+tag(l.label+' · '+l.why,l.kind)+'</div>'+note('流程 M'+r.m+' '+stepNames[r.m-1]+'　/　技术门禁 '+enc(r.gate)+'<br>'+enc(r.risk||r.task)+'<br>偏差 '+(Number.isFinite(l.n)?l.n+' 天':'待补')+(r.expect||r.done?'':' · 沿用快照，实际或预计日期待补'))+
-'<div class="tools">'+boardOrigins(r)+btn('编辑跟进','bedit',i,'primary')+btn('项目方预览','portal',i)+btn('催办预览','notice',i)+btn('阶段报告','breport',i)+ (db.cases.some(c=>c.id===r.id)?btn('查看原单','ref',r.id):'')+'</div>'+
+'<div class="tools">'+boardOrigins(r)+fileTrail(r)+btn('编辑跟进','bedit',i,'primary')+btn('项目方预览','portal',i)+btn('催办预览','notice',i)+btn('阶段报告','breport',i)+ (db.cases.some(c=>c.id===r.id)?btn('查看原单','ref',r.id):'')+'</div>'+
 tbl('交付|当前状态',tr('技术报告',enc(r.tech))+tr('市场报告',enc(r.market))+tr('责任岗',enc(r.owner))+tr('基准日',enc(r.original||r.due))+tr('当前计划',enc(r.due))+tr('下一步',enc(r.task)))+
-(r.progress?note(enc(r.progress)):'')+'<h3>办理记录</h3>'+(r.logs||[]).map(t=>'<div class="line">'+enc(t)+'</div>').join('')+events(r.id)+'</div>')}
+(r.progress?note(enc(r.progress)):'')+'<h3>办理记录</h3>'+activityRows(r)+events(r.id)+'</div>')}
 function bedit(i){
 let r=db.board[i];panel('跟进 · '+r.id,'<div class="stack"><div class="fields">'+lab('业务节点',sel('step',stepNames.map((v,j)=>'M'+(j+1)+' '+v),r.m-1))+lab('技术门禁',sel('technical',['无','M1 配方','M2 指标','M3 放大','M4 稳定'],r.gate==='无'?0:+r.gate.slice(1)))+lab('技术报告',sel('tech',reportStates,reportStates.indexOf(r.tech)))+lab('市场报告',sel('market',reportStates,reportStates.indexOf(r.market)))+lab('计划日',inp('bdue',r.due,'date'))+lab('预计完成日',inp('expect',r.expect,'date'))+lab('实际完成日',inp('done',r.done,'date'))+lab('责任人',inp('owner',r.owner))+'</div><div class="tools">'+[['block','关键阻断'],['wait','待协调'],['stop','拟中止']].map(([k,t])=>'<label class="check"><input type="checkbox" id="'+k+'" '+(r[k]?'checked':'')+'>'+t+'</label>').join('')+'</div>'+lab('待协调设备',inp('station',r.station||''))+lab('最晚拍板日',inp('decisionBy',r.decisionBy||'','date'))+lab('当前风险',inp('risk',r.risk))+lab('下一步交付',inp('task',r.task))+lab('本次记录与变更原因',area('bm'))+note('节点名为建议映射。改期、关闭阻断或变更业务节点须切换主任，并保留原计划。')+'</div>',btn('保存跟进','bsave',i,'primary'))}
 function bsave(i){
@@ -263,11 +303,9 @@ function cabinet(c,all=false){
 function trail(c){
  let edges=c.links||[],people=[...new Set(edges.map(o=>o.person))],ev=c.signals||[];
  return '<div class="inset"><div class="between"><h2>人员与持股路径</h2>'+tag(edges.length+' 条任职 / 出资记录')+'</div>'+
- (edges.length?'<div class="network"><div class="root">'+sourceBtn(c.network,'',c.subject)+'<small>申报主体 · 登记快照</small></div><div class="branches">'+people.map(p=>{
- let a=edges.filter(e=>e.person===p),r=a.filter(e=>e.org===c.subject),links=a.filter(e=>e.org!==c.subject);
- return '<div class="stem"><div class="person">'+sourceBtn(62,'第'+a[0].row+'行',p)+'<small>'+enc([...new Set(r.map(x=>x.job||x.pct||x.rel))].join(' · '))+'</small></div><div class="peers">'+[...new Set(links.map(e=>e.org))].map(o=>{let ref=links.filter(e=>e.org===o);return '<div>'+sourceBtn(ref[0].doc,ref[0].code,o)+'<small>'+ref.map(x=>sourceBtn(62,'第'+x.row+'行',(x.job||x.pct||x.rel)+(x.end?' 已退出':''))).join(' ')+'</small></div>'}).join('')+(!links.length?'<small>名下未匹配其他企业</small>':'')+'</div></div>'}).join('')+'</div></div><p class="sub">按人员标识交叉核对。任职、同址或共同投资不直接推定控制关系。点人查原表，点企业看登记档。</p>':'')+
+ (edges.length?ownership(c):'')+
  '<div class="between"><h2>多源时间线　'+ev.length+'</h2>'+btn('登记线索','addSignal','','','plus')+'</div>'+
- ev.map(s=>'<div class="signal"><time>'+enc(s.date||'日期待核')+'</time><div><div>'+tag(s.type)+' '+tag(s.side,s.side==='相反'?'bad':'')+' '+sourceBtn(s.doc,s.loc, s.title,c.facts.findIndex(f=>f.doc===s.doc&&f.loc===s.loc))+'</div><p>'+enc(s.body)+'</p><small>'+enc(s.loc||s.ref)+'　'+enc(s.time?'收录 '+s.time:'')+'</small></div></div>').join('')+'</div>'+cabinet(c)
+ ev.map(s=>'<div class="signal"><time>'+enc(s.date||'日期待核')+'</time><div><div>'+tag(s.type)+' '+tag(s.side,s.side==='相反'?'bad':'')+' '+sourceBtn(s.doc,s.loc, s.title,c.facts.findIndex(f=>f.doc===s.doc&&f.loc===s.loc))+'</div><p>'+enc(cleanBody(s))+'</p><small>'+enc(s.loc||s.ref)+'　'+enc(s.time?'收录 '+s.time:'')+'</small></div></div>').join('')+'</div>'+cabinet(c)
 }
 // Parsed pages, OCR boxes and table indices are immutable. Keep the small workflow state separate.
 async function keepPages(d){
@@ -289,6 +327,37 @@ async function restorePages(docs){
  catch{}finally{store?.close()}
  let missing=list.filter(d=>d.text==null);for(let d of missing){d.text='';d.status='本机索引缺失，请补交原件'}
  if(missing.length)snack('缺失 '+missing.length+' 份本机索引，请核查并补交原件。')
+}
+
+function ownership(c){
+ const edges=c.links||[],others=[...new Set(edges.filter(x=>x.org!==c.subject).map(x=>x.org))];
+ const org=db.orgs.find(x=>x.name===c.subject);
+ const summary=others.map(name=>{
+ let refs=edges.filter(x=>x.org===name),o=db.orgs.find(x=>x.name===name),owners=refs.filter(x=>!x.end&&/%$/.test(x.pct)),hold=owners.reduce((t,x)=>t+parseFloat(x.pct),0);
+ let tasks=c.tool===3&&db.docs[104].text.includes(name),co=o?.addr&&org?.addr===o.addr;
+ return '<div class="joiners"><div class="from">'+[...new Set(refs.map(x=>x.person))].map(k=>{
+ let parts=refs.filter(x=>x.person===k);
+ return '<div>'+parts.map((x,j)=>sourceBtn(62,'第'+x.row+'行',(!j?k+'　':'')+(x.job||x.pct||x.rel)+(x.end?' · 已退出':''))).join('')+'</div>'}).join('')+'</div><div class="joint">'+sourceBtn(o?.archive??refs[0].doc,refs[0].code,name)+'<div>'+(owners.length?tag(owners.length+' 名关联人合计持股 '+fmt(hold)+'%','ask'):'')+(co?tag('同址待核','ask'):'')+(tasks?sourceBtn(104,name,'专项承担单位')+sourceBtn(105,'第3页','在研指标重合待核'):'')+'</div></div></div>'
+ }).join('');
+ let here=edges.filter(x=>x.org===c.subject);
+ return '<div class="network mergeNet"><div>'+sourceBtn(c.network,'',c.subject)+'<small>主体任职及出资</small>'+here.map(x=>sourceBtn(62,'第'+x.row+'行',x.person+' · '+(x.pct||x.job||x.rel))).join('')+'</div><div>'+summary+'</div></div><small>以人员标识连接任职与投资。汇总仅含原表未退出记录，实际控制及同址关系须另核。</small>'
+}
+function cleanBody(s){
+ if(s.doc===104&&db.base)return '专项公示　·　项目名称、承担单位、经费与执行周期见原文。对照任务书核实人员及指标，不能仅凭重合认定重复申报。';
+ if(db.base&&s.type!=='申报材料'&&/^(主体命中。|仅作交叉核查)/.test(s.body))return (s.body.startsWith('主体')?'主体全称命中。':'关联线索，需排除其他主体。')+'原文见'+s.type+'，核对当事人、时点及适用范围。';
+ return (s.body||'').replace(/\s*\|\s*|\s{3,}/g,' · ')
+}
+function riverName(s){
+ if(s.doc===104)return '专项拨付公示';
+ if(s.doc===16)return '商业化宣传';
+ if(s.doc===67&&s.title.includes('cnipa'))return '专利公报';
+ if(s.type==='登记快照')return s.title.startsWith('主体登记')?'主体设立':s.title.startsWith('关联企业')?'关联方登记':'登记快照';
+ if(/\.pdf$|\.xlsx?$|\.html$/.test(s.title))return s.title.match(/^CN\d+[A-Z]?/)?.[0]||s.type;
+ return s.title
+}
+function tension(c){
+ let list={1:[[8,'第9行','中心拉伸'],[8,'第12行','边部夹持失效']],2:[[11,'幻灯片 16','第三年营收目标'],[9,'Sheet4_车速良率与产能上限底稿 D20','线速与良率封顶']],3:[[16,'锁定订单','宣传称锁定订单'],[15,'第1页','协议无保底量']],4:[[17,'第17页','分期资金计划'],[22,'第2页','配套资金仍为意向']],5:[[19,'第一节','两家客户试用陈述'],[17,'第31页','挑战与氦检仍需分验']],6:[[21,'通量与泡点初测 G6','纯水初测'],[21,'通量与泡点初测 I6','浆液与溶剂工况缺测']]};
+ return '<div class="conflict">'+list[c.tool].map(x=>sourceBtn(...x)).join('　⇄　交叉核对　')+'</div>'
 }
 
 
@@ -316,14 +385,15 @@ async function makeReadingCopy(d){
   let img=await createImageBitmap(new Blob([b])),r=Math.min(1120/img.width,1570/img.height);
   d.imgRect=[60/W,100/H,img.width*r/W,img.height*r/H];g.drawImage(img,60,100,img.width*r,img.height*r);img.close()
  }else{
-  let y=120,k=0;
+  let y=120,k=0;d.pages=[];
   for(let ln of d.text.split('\n')){
    k++;d.linePages[k]=n+1;
    let arr=Array.from(ln||' ');
    for(let j=0;j<arr.length;){
     if(y>1653){await emit();page();y=120;if(!j)d.linePages[k]=n+1}
     let count=0,w=0;while(j+count<arr.length&&w<1030){w+=arr[j+count].charCodeAt(0)>255?22:13;count++}
-    g.font='22px Microsoft YaHei';g.fillText(arr.slice(j,j+count).join(''),60,y,1110);j+=count;y+=32
+    g.font='22px Microsoft YaHei';let printed=arr.slice(j,j+count).join('');g.fillText(printed,60,y,1110);
+    let folio=d.pages[n]??={boxes:[],text:'',status:'排印阅览件'};folio.boxes.push({s:printed,x:60/W,y:(y-24)/H,w:Math.min(1110,g.measureText(printed).width)/W,h:30/H});folio.text+=printed+'\n';j+=count;y+=32
    }
   }
  }
@@ -374,8 +444,8 @@ function boardOrigins(r){
 }
 function meetingPlan(rows){
  return '<div class="standup">'+rows.map(r=>{
- let hit=r.task?.match(/(\d+)\s*月\s*(\d+)\s*日/),at=r.decisionBy||(hit?hit[1]+' 月 '+hit[2]+' 日前 · 推定':'需确认'),overlap=r.station&&rows.filter(a=>a.station===r.station).length>1,why=r.coord||r.risk||r.task;
- return '<div class="panel inset"><div class="between">'+tag(r.why,r.kind)+btn(r.title,'bo',r.i,'link long')+btn('项目方预览','portal',r.i,'link')+'</div><h2>'+enc(why)+'</h2><p>'+enc(r.task)+'</p><div class="between"><b>拍板　'+enc(at)+'</b>'+tag((r.station||'待核工位')+(overlap?' · 多项目共用':' '),overlap?'bad':'')+'</div>'+lanes(r)+boardOrigins(r)+btn('登记协调','bedit',r.i,'link')+'</div>'
+ let hit=r.task?.match(/(\d+)\s*月\s*(\d+)\s*日/),at=r.decisionBy||(hit?hit[1]+' 月 '+hit[2]+' 日前 · 推定':'需确认'),overlap=r.station&&rows.filter(a=>a.station===r.station).length>1,why=r.risk&&r.risk!=='无'?r.risk:r.task;
+ return '<div class="panel inset"><div class="between">'+tag(r.why,r.kind)+btn(r.title,'bo',r.i,'link long')+btn('项目方预览','portal',r.i,'link')+'</div><h2>'+enc(why)+'</h2><p>'+enc(r.task)+'</p><div class="between"><b>拍板　'+enc(at)+'</b>'+tag((r.station||r.coord||r.risk||'未提请协调')+(overlap?' · 多项目共用':' '),overlap?'bad':'')+'</div>'+lanes(r)+boardOrigins(r)+fileTrail(r)+btn('登记协调','bedit',r.i,'link')+'</div>'
  }).join('')+'</div>'
 }
 function benchRows(c){
@@ -384,7 +454,7 @@ function benchRows(c){
  return '<details class="sourceLine"><summary>细分赛道基准全文 · 点击参数核对原页</summary>'+[b.page,b.page+1].map(n=>(pages[n]||'').split('\n').filter(x=>/\d/.test(x)&&!x.includes('http')&&!x.includes('SAM-POC')).map(t=>'<div>'+sourceBtn(b.ref,'第'+n+'页',t.replace(/\s+/g,' ').trim())+'</div>').join('')).join('')+'</details>'
 }
 
-function findSpot(id){let row=db.docs[28]?.text?.split('\n').find(x=>new RegExp(' B\\d+ '+id+'\\b').test(x))||'';return row.split(' | ')[0].split(' A')[0]+' '+(row.match(/ B\d+/)?.[0]||'').trim()}
+function findSpot(id){let row=db.docs[28]?.text?.split('\n').find(x=>new RegExp(' B\\d+ '+id+'\\b').test(x))||'';return row.match(/^(.+? B\d+) /)?.[1]||''}
 
 
 function collectNumbers(c){
@@ -467,7 +537,7 @@ function workshop(c){
  '<h2>同合同归并</h2>'+bar('主债权',800,1600,'800 万')+lab('质押口径',sel('pledge',['按合同去重','按专利重复计算 · 反例'],0))+'<b id="pledgeVal">2 件专利 · 1 个合同 · 800 万</b>'+s(3,'查质押公告'),
  '<h2>粒径边界　/　μm</h2>'+sel('grain',['严格小于 50','小于或等于 50'],0)+'<div id="grainPlot"></div>'+s(2,'核对 C15')+'<p>同视场 F22 计一次面积。扫描总面积 3 ㎡。</p>',
  '<h2>专项重合核对</h2>'+['粉体 1.72','干膜 15–25 μm','百次 ≥86%','样件前缀不同'].map((x,i)=>bar(x,i===3?0:1,1,i===3?'核编号':'重合',i===3?gray:red)).join('')+sel('fund',['看考核任务','看拨款边界'],0)+'<p id="fundVal">3 项重合，暂不认定重复资助。</p>'+s(3,'查任务书')+s(4,'专项台账'),
- '<h2>资金可用性</h2>'+sel('cash',['仅计已证实时点余额','若意向 200 万全部到账'],0)+'<div id="cashGap">资金缺口 200 万元</div>'+s(2,'存款与意向')+bar('保全上限',68.4,360,'68.4 万',red)+'<p>可涉及其他财产。不得从现金直接扣减。</p>'+s(3,'财产保全'),
+ '<h2>资金可用性</h2>'+sel('cash',['仅计已证实时点余额','若意向 200 万全部到账'],0)+'<div id="cashGap">资金缺口 200 万元</div>'+sourceBtn(22,'第1页','存款证明 · 360 万')+s(2,'出资意向')+bar('保全上限',68.4,360,'68.4 万',red)+'<p>可涉及其他财产。不得从现金直接扣减。</p>'+s(3,'财产保全'),
  '<h2>许可边界</h2>'+bar('至 2034-06',1,1,'17 日届满')+sel('licence',['境内约定用途','境外或转许可'],0)+'<p id="licVal">共同所有，境内约定用途独占实施。独占范围须按协议复核。</p>'+s(0,'许可原文'),
  '<h2>浆液工况</h2><div class="kgrid">'+['NMP 浸泡','循环压差','浆液截留率','反洗恢复率'].map(x=>'<b>'+x+'<small>未测</small></b>').join('')+'</div>'+s(1,'核对 I6')+s(3,'工位介质限制')
  ][t]+'</section></div>'+
@@ -486,30 +556,62 @@ function refreshTool(c){
  if($('fund'))put('fundVal',+val('fund')?'关联单位获批 60 万，已拨 48 万，不能计入本项目。':'3 项重合，暂不认定重复资助。')
  if($('cash'))put('cashGap',+val('cash')?'情景缺口 0 万 · 意向尚未兑现':'资金缺口 200 万元')
  if($('thermal')){let n=1300-valueNum('thermal');put('degrees',n>0?'差 '+n+'℃ 的覆盖证明':'温度可覆盖，气氛和温场仍需核实');put('licVal',+val('licence')?'需另核书面授权。':'限境内约定用途独占实施。')}
- if($('ring')){let k=+val('ring');put('rings','纯水 '+[172,184,178][k]+' L/(㎡·h)　泡点 '+[12.6,11.9,12.3][k]+' kPa')}
+ if($('ring')){let k=+val('ring');put('rings','纯水 '+[172,184,178][k]+' L/(㎡·h)　泡点 '+[12.6,11.9,12.3][k]+' kPa　'+sourceBtn(21,'通量与泡点初测 G'+(6+k),'通量 G'+(6+k))+sourceBtn(21,'通量与泡点初测 H'+(6+k),'泡点 H'+(6+k)))}
 }
 
+
+// A production scenario is not a sales commitment. Blank claims stay blank.
+function ceiling(c){
+ let presets=[
+ [null,400,'未提取同口径目标','模拟年交付 100 万㎡ × 4 元，待核良率',7,'第17页'],
+ [4800,0,'第三年目标 4,800','按线速、可售率与单价复算',11,'幻灯片 16'],
+ [null,360,'未提取同口径目标','模拟年交付 30 套 × 12 万，框架无保底',15,'第1页'],
+ [2200,2800,'第三年 1,500–2,200','稳定期测算 1,800–2,800 万，含运维',17,'第18页'],
+ [1700,1700,'第三年 1,300–1,700','达产组合测算约 1,700 万，含服务',17,'第33页'],
+ [1600,1800,'第三年 1,100–1,600','稳定年度预计 1,300–1,800 万',17,'第46页']];
+ if(!c.tool)return {target:null,capacity:0,desc:'待核',basis:'手工情景'};
+ let [target,capacity,desc,basis,id,loc]=presets[c.tool-1];
+ return {target,capacity,desc,basis,id,loc}
+}
+function stampRef(i,loc,label,idx=-1){
+ let d=db.docs[i];if(!d)return '<span>未收录原档</span>';
+ return '<span class="stampRef">'+sourceBtn(i,loc,(label?label+' · ':'')+d.file+' · '+(loc||'全件'),idx)+' <small>'+enc(d.hash?.slice(0,12))+'</small></span>'
+}
+function benchmark(c){
+ const b=c.bench;if(!b)return note('未选定同口径标准，需补充可比工况。');
+ let spec=['GB/T 36363-2018 · ASTM D882','ASTM D3330/D3330M','ASTM D1434','ASTM D1434','SEMI F38 / F43 / F70','ISO 175:2010'][c.tool-1];
+ let comp=['湿法基膜 9 μm','NSA22T / NSA32T，25 μm','PUPP-8% · 57℃','聚酰亚胺中空纤维','终端过滤 · 316L 与镍基','深层滤芯与烧结盘'][c.tool-1];
+ let rows=[['方法与边界',spec,c.tool===6?1:0],['可比指标',comp+' · '+b.technical,0],['价格与成本',b.cost+([1,3,4,5,6].includes(c.tool)?' 同口径售价区间未披露。':''),1]];
+ return '<div class="benchGrid"><b>技术经济对标</b>　'+tag('底档实证 · 可回跳')+rows.map(([name,t,k])=>'<div><b>'+name+'</b><div>'+enc(t)+stampRef(b.ref,'第'+(b.page+k)+'页')+'</div></div>').join('')+'</div>'
+}
+function bounds(c,v){
+ let q=ceiling(c),scale=Math.max(q.target||0,v.som,v.cap,1);
+ return '<h3>申报、情景与供给 · 万元 / 年</h3>'+bar('BP 目标上沿',q.target||0,scale,q.target?fmt(q.target):'未披露',gray)+bar('情景 SOM',v.som,scale,fmt(v.som))+bar('供给试算',v.cap,scale,v.cap?fmt(v.cap):'待补',green)+
+ '<small>'+enc(q.desc)+'　'+sourceBtn(q.id,q.loc,'申报锚点')+'</small><small>'+enc(q.basis)+(c.tool===5?sourceBtn(17,'第32页','产品组合'):c.tool===2?sourceBtn(9,'Sheet4_车速良率与产能上限底稿 D20','产能底稿'):'')+'</small>'+
+ '<p><b>'+(v.cap?'情景可实现上界 '+fmt(v.roof):'供给待核')+'</b>　'+(q.target&&v.cap?'申报缺口 '+fmt(Math.max(0,q.target-v.cap)):'')+'</p><small>情景上界取 SOM 与供给较低值。供给为模拟或规划假设，非已验证产能。毛利率 '+fmt(v.margin)+'% → 售价降 20% 后 '+fmt(v.stress)+'%。</small>'
+}
 
 const mouths=['BP 申报','行业基准','下游反推'],levels=['保守','基准','乐观'];
 function marketData(c,p=c.marketCase?.params||c.bench?.plan||[0,0,0,0,0,0,0],level=c.marketCase?.level??1){
  let [qty,use,unit,cost,reach,share,max]=p,coeff=[.8,1,1.2][level],tam=qty*use*unit*coeff/10000,sam=tam*reach/100,som=sam*share/100,cap=max||0;
+ if(!c.engineering&&!max&&!c.marketCase&&arguments.length<2){cap=ceiling(c).capacity;p=[...p];p[6]=cap}
  if(c.engineering)cap=revenue([...c.engineering.params.slice(0,5),unit]);
- return {params:p,level,tam,sam,som,cap,roof:cap?Math.min(som,cap):null,margin:unit?100*(1-cost/unit):null,stress:unit?100*(1-cost/(unit*.8)):null}
+ return {c,params:p,level,tam,sam,som,cap,roof:cap?Math.min(som,cap):null,margin:unit?100*(1-cost/unit):null,stress:unit?100*(1-cost/(unit*.8)):null}
 }
 function marketPlot(v){
  let {tam,sam,som,cap,roof,margin,stress,level}=v;
  if(!tam)return note('请输入出货基数、单耗和价格。没有数据时不推断市场容量。');
  return '<div class="duo"><section><h3>年市场容量 · 万元　'+tag(levels[level])+'</h3>'+svg(345,130,[tam,sam,som].map((n,i)=>{let w=165*n/tam;return rect(54+(165-w)/2,7+41*i,w,31,[blue,'#6396ef',green][i])+txtAt(1,27+i*41,['TAM','SAM','SOM'][i],gray,'start',14)+txtAt(339,27+i*41,fmt(n),'#143885','end',15)}).join(''))+
- '<small>总需求 → 可服务范围 → 拟获份额。条宽按金额等比。</small></section><section><h3>供需双限 · 万元</h3>'+bar('拟获收入',som,Math.max(som,cap),fmt(som))+bar('供给上限',cap,Math.max(som,cap),cap?fmt(cap):'未取得',green)+bar('缺口',cap?Math.max(som-cap,0):0,som,cap?fmt(Math.max(som-cap,0)):'未核',red)+'<b>可实现上界　'+(roof==null?'待补产能':fmt(roof)+' 万')+'</b><p>单位毛利率　'+fmt(margin)+'% → 售价降 20% 后 <b class="'+(stress<0?'red':'')+'">'+fmt(stress)+'%</b></p></section></div>'
+ '<small>总需求 → 可服务范围 → 拟获份额。条宽按金额等比。</small></section><section>'+bounds(v.c,v)+'</section></div>'
 }
 function compare(c,v){
  let b=c.bench||{},idx=c.docs.find(i=>/pdf|pptx|docx/i.test(db.docs[i].file))??c.docs[0];
- return '<div class="compare"><div><b>01　申请方自述</b><p>'+enc(b.claim||'未提取到可核容量，按 BP 核实口径。')+'</p>'+sourceBtn(b.bid??idx,b.bpg?'第'+b.bpg+'页':'','申报原件')+'</div><div><b>02　行业基准</b><p>'+enc(b.standard||'待补可比型号')+'　'+enc(b.technical||'')+'</p>'+sourceBtn(b.ref,'第'+b.page+'页','2026 汇编 · p'+b.page)+'</div><div><b>03　单耗与成本</b><p>'+enc(b.cost||'先访谈客户并补全询价记录。')+'</p>'+sourceBtn(b.ref,'第'+(b.page+1)+'页','核算边界 · p'+(b.page+1))+'</div></div>'+
+ return '<div class="compare"><div><b>01　申请方自述</b><em>底档原述</em><p>'+enc(b.claim||'未提取到可核容量，按 BP 核实口径。')+'</p>'+sourceBtn(b.bid??idx,b.bpg?'第'+b.bpg+'页':'','申报原件')+'</div><div><b>02　行业基准</b><em>底档实证</em><p>'+enc(b.standard||'待补可比型号')+'　'+enc(b.technical||'')+'</p>'+sourceBtn(b.ref,'第'+b.page+'页','2026 汇编 · p'+b.page)+'</div><div><b>03　单耗与成本</b><em>底档算例</em><p>'+enc(b.cost||'先访谈客户并补全询价记录。')+'</p>'+sourceBtn(b.ref,'第'+(b.page+1)+'页','核算边界 · p'+(b.page+1))+'</div></div>'+
  (c.tool===2?'<div class="duo"><div>'+bar('申报锚点',3,5.8,'3 元/㎡')+bar('预算下界',3.2,5.8,'3.2 元/㎡')+bar('预算上界',5.8,5.8,'5.8 元/㎡')+'</div><div>'+bar('第三年目标',4800,4800,'4,800 万')+bar('原表产能',revenue(c.engineering.params),4800,fmt(revenue(c.engineering.params))+' 万',red)+sourceBtn(c.engineering.sheet,'Sheet4_车速良率与产能上限底稿 D20','原表 D20 · 产能')+'</div></div>':'')
 }
 function market(c){
  let v=marketData(c),m=c.marketCase||{},unit=c.bench?.unit||'单位';
- return '<div class="inset money"><div class="between"><h2>市场空间与商业尽调　<span class="assumption">显式假设 · 可调</span></h2>'+btn('市场报告','memo',2)+'</div><div id="marketPlot">'+marketPlot(v)+'</div>'+compare(c,v)+benchRows(c)+
+ return '<div class="inset money"><div class="between"><h2>市场空间与商业尽调　<span class="assumption">显式假设 · 可调</span></h2>'+btn('市场报告','memo',2)+'</div><div id="marketPlot">'+marketPlot(v)+'</div>'+compare(c,v)+benchmark(c)+benchRows(c)+
  '<div class="between"><b>下游反推 · 模拟假设，未核实</b>'+sel('scenario',levels,v.level)+'</div><div class="params">'+['出货基数 / 年','单耗 '+unit,'单价 / 元','成本 / 元','可覆盖 %','拟获取 %','产能 / 万元'].map((l,j)=>c.engineering&&j===6?'<small>按原表线速、可售率及本次单价复算</small>':field(l,'market'+j,v.params[j],j===4||j===5?100:1e10)).join('')+'</div><small>总需求 = 基数 × 单耗 × 单价 × 需求系数（0.8 / 1 / 1.2）。示例预填均为情景参数，询价与交付量分开核实。</small>'+
  '<p>客户导入　'+enc(c.bench?.chain||'送样 → 小批 → 放量 → 验收')+'</p><div class="fields">'+lab('采信口径',sel('mouth',['待复核',...mouths],m.mouth||0))+lab('认证周期与账期',inp('custTerms',m.terms||'待客户确认'))+'</div>'+lab('采信理由、单价依据及市场锚点',area('marketReason',m.why||''))+btn('记录本版测算','marketSave','','primary')+' '+tag(m.time?'已存 '+m.time:'未采信')+'</div>'
 }
@@ -537,14 +639,15 @@ function sop(c,j){
 function memo(c,n){
  if(!manager())return;if([1,2].includes(Object.keys(c.votes||{}).length))return snack('盲评进行中，报告暂缓生成。');close();let r=ruling(c),v=marketData(c),m=c.marketCase,b=score(c),z=c.dec,top=['候选项目初筛尽调与分级评估单','概念验证技术评估报告','市场与商业尽调报告'],ids=c.docs.filter(i=>db.docs[i]);
  if(view!=='print')oldPos=scrollY;view='print';$('toast').textContent='';
- let tiles=c.facts.map((f,i)=>'<div class="sourceLine"><b>'+enc(f.title)+'</b><p>'+enc(f.detail)+'</p>'+sourceBtn(f.doc,f.loc,f.loc||'依据',i)+' <small>'+enc(db.docs[f.doc]?.hash.slice(0,12))+' '+(f.preset?'预研人工对照基线':'')+'</small></div>');
+ let tiles=c.facts.map((f,i)=>'<div class="sourceLine"><b>'+enc(f.title)+'</b><p>'+enc(f.detail)+'</p>'+stampRef(f.doc,f.loc,'',i)+' <small>'+(f.preset?'预研人工对照基线':'')+'</small></div>');
  let votes=r.pts&&r.pts.length===3?r.pts.map((p,i)=>bar(roles[i+1],p,1000,(p/10).toFixed(1))).join(''):'未收齐三票，不披露分项';
- let basis='<h2>客观核对与底档</h2><p>'+enc(c.track+' 轨 · TRL '+(c.checked||'待核')+' · '+ids.length+' 份留档')+'</p>'+gates.slice(0,c.track==='I'?5:8).map((x,i)=>'<p>'+tag(c.gates[i]||'待核')+'　'+enc(x)+'</p>').join('')+tiles.slice(0,2).join('');
- let comments='<h2>专家与投资复核</h2>'+votes+'<p>'+enc(r.msg)+'</p><p>'+enc(c.reason||'无补充意见')+'</p>'+(r.pts?.length===3?Object.entries(c.votes||{}).map(([j,x])=>'<p>'+enc(roles[j]+'　'+(x.memo||'未附意见'))+'</p>').join(''):'')+'<h3>三向建议</h3>'+['service','support','invest'].map((k,i)=>'<p>'+['技术服务','扶持','投资'][i]+'　'+enc(c[k]||'待核')+'</p>').join('')+'<p>'+enc(halt(c,b)||'假设推演 '+pct(b.out)+' · 未校准')+'</p><p>'+enc(z?.opinion||'待主任审阅')+'</p><p>'+enc(z?.next||priority(c)?.ask||'待核')+'</p>';
+ let basis='<h2>客观核对与底档</h2><p>'+enc(c.track+' 轨 · TRL '+(c.checked||'待核')+' · '+ids.length+' 份留档')+'</p>'+gates.slice(0,c.track==='I'?5:8).map((x,i)=>'<p>'+tag(c.gates[i]||'待核')+'　'+enc(x)+'</p>').join('')+(c.tool?stampRef(23,'段30','预筛标准'):'');
+ let comments='<h2>专家与投资复核</h2>'+votes+'<p>'+enc(r.msg)+'</p><p>'+enc(c.reason||'无补充意见')+'</p>'+(r.pts?.length===3?Object.entries(c.votes||{}).map(([j,x])=>'<p>'+enc(roles[j]+'　'+(x.memo||'未附意见'))+'</p>').join(''):'')+'<h3>三向建议</h3><div class="advice">'+['service','support','invest'].map((k,i)=>'<p>'+['技术服务','扶持','投资'][i]+'　'+enc(c[k]||'待核')+'</p>').join('')+'</div><p>'+enc(halt(c,b)||'假设推演 '+pct(b.out)+' · 未校准')+'</p><p>'+enc(z?.opinion||'待主任审阅')+'</p><p>'+enc(z?.next||priority(c)?.ask||'待核')+'</p>';
+ let factRows='<div class="factsPaper">'+tiles.join('')+'</div>',ref=ceiling(c),proof=ref.id!=null?'<div class="capref">'+stampRef(ref.id,ref.loc,'申报口径')+(c.tool===2?stampRef(9,'Sheet4_车速良率与产能上限底稿 D20','产能'):c.tool===5?stampRef(17,'第32页','供给'):'')+'</div>':'';
  printed=pageTop('文档中心','',btn('返回原单','back')+['评估单','技术报告','市场报告'].map((s,i)=>btn(s,'memo',i,n===i?'on':'')).join('')+btn('打印 / 存为 PDF','print','','primary','file')).replace('topline','topline noprint')+
  '<article class="paper memo"><div class="stamp">'+(n===0&&z?'已签认 · '+enc(r.label):'复核草稿')+'</div><div class="caseID">'+document.querySelector('.brand svg').outerHTML+'　膜研　/　模拟　 ·　'+enc(c.id)+'</div><h1>'+top[n]+'</h1><p>'+enc(c.title)+'　'+enc(c.subject||'筹建主体')+'</p><small>依据指纹　'+enc(db.docs[ids[0]]?.hash.slice(0,20)||'未归档')+'　　'+enc(iso())+'</small>'+
- (n===0?'<div class="duo"><section>'+basis+'</section><section>'+comments+'</section></div>'+marketPlot(v):n===1?'<div class="duo"><section><h2>关键测试</h2>'+focusPlot(c)+'</section><section><h2>技术经济对标</h2>'+enc(c.bench?.technical||'尚待核对基准')+sourceBtn(c.bench?.ref,'第'+c.bench?.page+'页','核对基准')+'</section></div>'+tiles.join(''):
- '<h2>市场容量 · '+enc(m?mouths[m.mouth-1]:'情景试算，尚未采信')+'</h2>'+marketPlot(v)+compare(c,v)+'<h2>假设与导入节奏</h2><p>'+enc('出货 '+v.params[0]+' × 单耗 '+v.params[1]+' × 单价 '+v.params[2]+' 元，覆盖 '+v.params[4]+'%，拟获 '+v.params[5]+'%，单位成本 '+v.params[3]+' 元。')+'</p><p>'+enc(c.bench?.chain||'客户导入待核')+'　'+enc(m?.terms||'认证周期及账期待核')+'</p><p>'+enc(m?.why||'预设参数仅用于模拟。')+'</p><h2>合作条款</h2>'+enc(c.deal?packs[c.deal.pack]+' · '+c.deal.result:'待配置合作结构')+c.facts.map((f,i)=>[4,5].includes(f.dim)?tiles[i]:'').join(''))+
+ (n===0?'<div class="duo"><section>'+basis+'</section><section>'+comments+'</section></div>'+factRows:n===1?'<div class="duo techCompare"><section><h2>关键测试</h2>'+focusPlot(c)+'</section><section>'+benchmark(c)+'</section></div>'+factRows:
+ '<h2>市场容量 · '+enc(m?mouths[m.mouth-1]:'情景试算，尚未采信')+'</h2>'+marketPlot(v)+proof+benchmark(c)+'<h2>显式假设与导入节奏</h2><p>'+enc('出货基数 '+fmt(v.params[0])+' 件 / 年 × 单耗 '+fmt(v.params[1])+' '+(c.bench?.unit||'单位')+' / 件 × 单价 '+fmt(v.params[2])+' 元，覆盖 '+v.params[4]+'%，拟获 '+v.params[5]+'%，单位成本 '+fmt(v.params[3])+' 元。')+'</p><p>'+enc(c.bench?.chain||'客户导入待核')+'　'+enc(m?.terms||'认证周期及账期待核')+'</p><p>'+enc(m?.why||'预设参数仅用于模拟。')+'</p><div class="contract"><b>合作条款　</b>'+enc(c.deal?packs[c.deal.pack]+' · '+c.deal.result:'待配置合作结构')+'</div>'+c.facts.map((f,i)=>[4,5].includes(f.dim)?tiles[i]:'').join(''))+
  '<hr><p>编制 __________　复核 __________　签认 '+enc(!n&&z?'授权主任 '+z.time:'__________')+'</p></article>';render();scrollTo(0,0)
 }
 
@@ -574,7 +677,7 @@ function redrawR(){
  return '<div class="between zoneTitle"><h2>'+s+'　'+rs.length+'</h2><small>12/21　 ·　12/28　 ·　01/04　 ·　01/11　　浅色未排明</small></div>'+rs.map(({x,i})=>{
  let [id,name,org,use,lim,status,plan]=x,hot=id===sp[0],why=nmp&&/NMP/.test(lim)&&/禁|拒|未投/.test(lim)?'介质受限':id==='P03'&&mm&&(mm>1600||mm<800)?'幅宽超界':id==='X01'&&temp>1200?'温度待证':'',days=new Set();
  if(db.base)for(let m of plan.matchAll(/(\d{2})\s*(?:至\s*(\d{2})\s*)?日/g)){for(let d=+m[1];d<=+(m[2]||m[1]);d++)days.add(d)}
- return '<div class="machine '+(hot?'current':'')+'"><div>'+btn(id+'　'+name,'res',i,'link long')+'<small>'+enc(use)+'</small></div><div>'+tag(why||status,why?'bad':'')+(id==='P03'?bar('幅宽',mm,1600,mm+'/1600'):id==='X01'?bar('温度',1200,temp||1200,'≥1200℃'):'')+'</div><div><div class="week">'+Array.from({length:28},(_,j)=>'<i class="'+(days.has(j+21)?/清|维护|改造/.test(status)?'busy':'busy2':'')+'"></i>').join('')+'</div><small>'+enc(plan)+'</small></div></div>'
+ return '<div class="machine '+(hot?'current':'')+'"><div>'+btn(id+'　'+name,'res',i,'link long')+(db.base?sourceBtn(28,findSpot(id),'排期原表'):'')+'<small>'+enc(use)+'</small></div><div>'+tag(why||status,why?'bad':'')+(id==='P03'?bar('幅宽',mm,1600,mm+'/1600'):id==='X01'?bar('温度',1200,temp||1200,'≥1200℃'):'')+'</div><div><div class="week">'+Array.from({length:28},(_,j)=>'<i class="'+(days.has(j+21)?/清|维护|改造/.test(status)?'busy':'busy2':'')+'"></i>').join('')+'</div><small>'+enc(plan)+'</small></div></div>'
  }).join('')
  }).join('')
 }
@@ -582,11 +685,11 @@ function river(c){
  if(!c.tool)return '';
  let lanes=['工商变更','专利质押','司法履行','环评专项','宣传回执'],a=c.signals||[];
  let cat=x=>x.doc>=29&&x.doc<=66?0:x.doc>=67&&x.doc<=79?1:x.doc>=80&&x.doc<=100?2:x.doc>=101&&x.doc<=106?3:4;
- return '<div class="inset rivers"><div class="between"><b>交叉取证　·　'+a.length+' 条</b><small>按原件日期排序　→　未载日期单列在末端</small></div>'+lanes.map((l,i)=>'<div class="river"><small>'+l+'</small><div>'+a.filter(s=>cat(s)===i).sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999')).map(s=>'<button class="'+(s.side==='相反'?'risk':'')+'" title="'+enc(s.title)+'" data-do="inspect" data-arg="'+enc(JSON.stringify([s.doc,s.loc,c.facts.findIndex(x=>x.doc===s.doc&&x.loc===s.loc)]))+'">'+(s.date?.slice(2)||s.title.slice(0,7))+'</button>').join('')+'</div></div>').join('')+
- (c.tool===3?'<div class="conflict">'+sourceBtn(16,'锁定订单','宣传 · 锁定订单')+' ━━━ 待对账 ━━━ '+sourceBtn(15,'第1页','协议 · 无保底量')+'</div>':c.tool===2?'<div class="conflict">'+sourceBtn(11,'第16页','第三年收入预期')+' ━━━ 能力缺口 ━━━ '+sourceBtn(9,'Sheet4_车速良率与产能上限底稿 D20','原表 · 产能上限')+'</div>':'')+'</div>'
+ return '<div class="inset rivers"><div class="between"><b>交叉取证　·　'+a.length+' 条</b><small>按原件日期排序　→　未载日期单列在末端</small></div>'+lanes.map((l,i)=>'<div class="river"><small>'+l+'</small><div>'+(!a.some(s=>cat(s)===i)?'<small>本批未收录 · 待核</small>':'')+a.filter(s=>cat(s)===i).sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999')).map(s=>'<button class="'+(s.side==='相反'?'risk':'')+'" title="'+enc(s.title)+'" data-do="inspect" data-arg="'+enc(JSON.stringify([s.doc,s.loc,c.facts.findIndex(x=>x.doc===s.doc&&x.loc===s.loc)]))+'">'+enc((s.date?s.date+' · ':'')+riverName(s))+'</button>').join('')+'</div></div>').join('')+
+ tension(c)+'</div>'
 }
 function deltas(c){
- return (c.changes||[]).map(t=>'<div class="inset"><b>版本回放　'+enc(t.time)+'</b><div class="duo"><section>初测　'+sourceBtn(t.old,t.loc,t.title)+'<p>'+enc(t.before)+'</p></section><section>复测　'+sourceBtn(t.doc,'',db.docs[t.doc]?.file)+'<p>'+enc(t.reason)+'</p>'+tag(t.result||'仅此项待核')+'</section></div></div>').join('')
+ return (c.changes||[]).map(t=>'<div class="inset"><b>版本回放　'+enc(t.time)+'</b><div class="duo"><section>初测　'+sourceBtn(t.old,t.loc,t.title)+'<p>'+enc(t.before)+'</p></section><section>复测　'+sourceBtn(t.doc,t.excerpt||'',db.docs[t.doc]?.file)+'<p>'+enc(t.excerpt||db.docs[t.doc]?.text?.slice(0,360))+'</p><small>经办说明　'+enc(t.reason)+'</small>'+tag(t.result||'仅此项待核')+'<p>登记当时 · 重开 '+(t.gate?1:0)+' 项资格，保留 '+(t.kept??'待核')+' 项通过</p>'+'</section></div></div>').join('')
 }
 const dirtyGate=(c,j)=>{let keep=c.verified;resetRound(c,'补充核验');c.gates=[...c.gates];if(j>=0&&j<c.gates.length)c.gates[j]='待补';else c.verified=keep}
 function refreshSelect(c){
@@ -607,23 +710,23 @@ function dispatchLens(k,a,c,i){
  case 'pin':pinDock=!pinDock;sheet.querySelector('[data-do=pin]').textContent=pinDock?'已固定':'固定';break;
  case 'full':sheet.classList.toggle('wide');break;
  case 'memo':memo(c,i);break;
- case 'route':routeMode=i;sheet.querySelectorAll('[data-do=route]').forEach((b,j)=>b.classList.toggle('on',j===i));quoteDeal(c);break;
+ case 'route':routeMode=i;($('draftPane')||sheet).querySelectorAll('[data-do=route]').forEach((b,j)=>b.classList.toggle('on',j===i));quoteDeal(c);break;
  case 'sop':sop(c,i);break;
  case 'meeting':meeting=!meeting;boardFilter=0;render();break;
  case 'portal':customer(i);break;
  case 'leavePortal':printed='';view=i<0?'desk':'board';render();break;
- case 'marketSave':{let v=takeMarket(c);if(c.dec||!v||!v.tam||!val('marketReason')||!+val('mouth'))return snack('请在签发前核对参数、采信口径和依据。');(c.marketHistory??=[]).push(c.marketCase||null);c.marketCase={...v,mouth:+val('mouth'),why:val('marketReason'),terms:val('custTerms'),time:iso()};commit('市场假设已记录 · '+mouths[c.marketCase.mouth-1]);break}
+ case 'marketSave':{let v=takeMarket(c);if(c.dec||!v||!v.tam||!val('marketReason')||!+val('mouth'))return snack('请在签发前核对参数、采信口径和依据。');(c.marketHistory??=[]).push(c.marketCase||null);delete v.c;c.marketCase={...v,mouth:+val('mouth'),why:val('marketReason'),terms:val('custTerms'),time:iso()};commit('市场假设已记录 · '+mouths[c.marketCase.mouth-1]);break}
  default:return false
  }
  return true
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sheet.open){e.preventDefault();close()}else if(view==='print'){printed='';view='desk';render()}}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sheet.open){e.preventDefault();close()}else if($('draftPane'))render();else if(view==='print'){printed='';view='desk';render()}}})
 document.addEventListener('input',e=>{
  let k=e.target.id;
  if(k==='dockWidth')document.body.style.setProperty('--dock',e.target.value+'vw');
  if(k==='addDim')refreshSelect(get());
  if(k==='scenario'||/^market\d/.test(k)){let v=takeMarket(get());$('marketPlot').innerHTML=v?marketPlot(v):note('核对数值范围')}
- if(e.target.closest('#sheet')&&drawerKey==='deal')quoteDeal(get())
+ if(e.target.closest('#draftPane')||e.target.closest('#sheet')&&drawerKey==='deal')quoteDeal(get())
  if(e.target.closest('#zones')||['resquery','nmp','wantmm','wanttemp','needhrs','havehrs'].includes(k))redrawR();
  if(e.target.closest('#detail')&&tab===6)refreshTool(get())
 })
@@ -657,14 +760,16 @@ let seen=new Set((add?c.docs:[]).map(i=>db.docs[i]?.hash));let fresh=docs.filter
 if(!fresh.length)return err('相同材料已登记，未重复计权。');
 if(fresh.reduce((n,d)=>n+d.text.length,0)>1100000)return err('本次提取文本超过 110 万字，请按单个项目分开导入。');
 try{for(let d of fresh){showProgress('归档与 PDF　'+d.file,fresh.indexOf(d)+1,fresh.length);await makeReadingCopy(d);await archiveBytes(d);await keepPages(d)}}catch{return err('浏览器无法留存原件，请释放空间后再试。')}if(n!==job||!sheet.open)return;let idx=fresh.map(d=>{let i=db.docs.findIndex(z=>z.hash===d.hash&&z.text);if(i>=0)return i;return db.docs.push(d)-1});
-if(add){let dim=+val('addDim'),old=c.facts[+val('issue')],key=crypto.randomUUID();c.docs.push(...idx);let item={dim,title:'新补件 · 待核对',detail:val('addWhy'),kind:'ask',file:fresh[0].file,doc:idx[0],loc:'本次追加',quote:fresh[0].text.slice(0,360),ask:'对照初测，逐项复核。',pair:key};if(old){old.key??=crypto.randomUUID();item.replaces=old.key}(c.changes??=[]).unshift({key,title:old?.title||'新增',old:old?.doc,loc:old?.loc,before:old?.detail,doc:idx[0],reason:item.detail,time:iso()});c.facts.unshift(item);if(c.picks)delete c.picks[dim];dirtyGate(c,+val('oneGate')-1);tab=0;commit('补件已留存，核实后仅处理关联疑点。');return}
+if(add){let dim=+val('addDim'),old=c.facts[+val('issue')],key=crypto.randomUUID();c.docs.push(...idx);let item={dim,title:'新补件 · 待核对',detail:val('addWhy'),kind:'ask',file:fresh[0].file,doc:idx[0],loc:'本次追加',quote:fresh[0].text.slice(0,360),ask:'对照初测，逐项复核。',pair:key};if(old){old.key??=crypto.randomUUID();item.replaces=old.key}(c.changes??=[]).unshift({key,title:old?.title||'新增',old:old?.doc,loc:old?.loc,before:old?.detail,doc:idx[0],reason:item.detail,excerpt:item.quote,gate:+val('oneGate'),kept:c.gates.filter((v,k)=>v==='通过'&&k!==+val('oneGate')-1).length,time:iso()});c.facts.unshift(item);if(c.picks)delete c.picks[dim];dirtyGate(c,+val('oneGate')-1);tab=0;commit('补件已留存，核实后仅处理关联疑点。');return}
 let t=+val('newTrl'),facts=factsFor(fresh);for(let f of facts)f.doc=idx[f.di];c={id,title:val('newTitle'),subject:val('newOrg'),labTeam:+val('initOrg')===1,trl:t||null,track:t>=4?'II':'I',team:val('newTeam'),gates:[],docs:idx,facts};ingestSignals(c);db.cases.unshift(c);cur=id;flt=tab=0;q='';view='desk';commit('已建候选档 · '+idx.length+' 份材料')}
 function askReopen(c){panel('复核 · '+c.id,lab('重开原因',area('why'))+note('将原签认与票数封存，清空本轮资格状态。'),btn('确认重开','doOpen','','primary'))}
 function rolePanel(){panel('切换演练岗位',note('单浏览器模拟五岗，数据在本机。切换用于验证界面差异，不代表生产身份认证。')+'<div class="stack margin">'+roles.map((s,i)=>btn(s+(role===i?' · 当前':''),'role',i,i===role?'primary':'','user')).join('')+'</div>')}
 function action(k,a){
 let c=get(),i=Number(a),r=db.board[i],m=manager();
 if(stale&&k!=='reload'&&k!=='close')return err('其他窗口已更新，请重新加载。');
-if(!m&&!['role','close','reload','nav','select','filter','tab','dim','fact','src','showPage','inspect','proof','full','pin','vote','sendVote'].includes(k))return snack('当前岗位不可操作。');
+if(!m&&!['role','close','reload','nav','select','filter','tab','dim','fact','src','showPage','inspect','proof','full','pin','vote','sendVote','cancelForm'].includes(k))return snack('当前岗位不可操作。');
+if(drawerKey==='deal'&&['showPage','inspect','proof','src','fact','res','match'].includes(k))moveDeal();
+if(k==='cancelForm'){close();render();return}
 if(['role','select','nav','ref','filter','tab','report','memo','portal'].includes(k)&&sheet.open&&(!pinDock||k!=='tab'))close();if(dispatchLens(k,a,c,i))return;switch(k){
 case 'decide':if(c.dec)return snack('已签认，请先重开复核。');deal(c);break;
 case 'routeNote':if(c.dec)return;let dealV=quoteDeal(c);if(!dealV)return err('请先核对费用和折股范围');c.deal=dealV;for(let k of ['service','support','invest'])c[k]=val(k);commit('三向建议已更新');break;
