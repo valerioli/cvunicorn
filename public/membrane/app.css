@@ -126,3 +126,12 @@ dialog[open]{width:var(--dock);top:0;left:auto;right:0;bottom:0;position:fixed;z
 
 .cells thead th:not(:first-child){left:auto}.cells thead th:first-child{z-index:3}.cells tbody th{z-index:1}
 .machine small.limits{padding:4px 7px;background:#f1f5fb;color:#25486f;border-left:2px solid #aac9f2;margin:5px 0 0;line-height:1.42}.machine.current small.limits{background:white}.tri section:first-child small .link{color:white;min-height:18px}
+
+@media(max-width:750px){
+ .headcase>.between{align-items:flex-start;display:flex;flex-direction:column;gap:11px}
+ .headcase>.between .grow{width:100%;flex:0 0 auto}.headcase .meta{flex-wrap:wrap}
+ .headcase>.between .tools{width:100%;gap:6px;display:flex;flex-wrap:wrap}
+ .headcase>.between .tools button{flex:1;min-width:max-content}
+ .headcase .grow h1{font-size:18px;line-height:1.42;word-break:normal}
+ .leadact .grow{flex:0 0 100%}.leadact{flex-wrap:wrap}.leadact button{width:auto}
+}

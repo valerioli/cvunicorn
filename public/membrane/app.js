@@ -503,7 +503,7 @@ const blue='#3368cc',red='#c93432',green='#058566',gray='#617b9e',fmt=x=>Number(
 function spec(c){return [['','','',0],['P03','缺双拉配套承诺','待核',0],['P03','净幅 1,600 mm','上限 1,600',1],['F03','混气组分报告','需外协',0],['F03','高压混气检测','仅常压',0],['X01','需要 ≥1,300℃','目录 ≥1,200',12/13],['F04','NMP 循环','禁入',0]][c.tool||0]}
 function focusPlot(c,mode=0){
  const t=c.tool;
- if(!t)return bar('有材料的维度',new Set(c.facts.filter(f=>f.doc!=null).map(f=>f.dim)).size,8,' / 8');
+ if(!t){const count=new Set(c.facts.filter(f=>f.doc!=null).map(f=>f.dim)).size;return bar('有材料的维度',count,8,count+' / 8')}
  if(t<=2){
  let min=t===1?30:6,max=t===1?34:18,lo=t===1?32:8,hi=t===1?34:15,x=v=>50+(v-min)/(max-min)*232,
  a=t===1?[[31.2],[32.5],[31.8]]:c.engineering.rows.map(r=>mode?[(r[0]+r[1])/2]:r);
