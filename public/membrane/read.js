@@ -27,12 +27,12 @@ function guard(z,limit=35000000){
 let items=Object.values(z.files);if(items.length>2500||items.reduce((n,e)=>n+(e._data?.uncompressedSize||0),0)>limit)throw Error('压缩包解压量超过演练上限，请分批。')}
 async function parseBytes(name,data,depth=0){
 let ext=name.split('.').pop().toLowerCase(),out=[],hash=await fileHash(data);
-if(ext==='zip'&&depth===0){
-let z=await JSZip.loadAsync(data);guard(z,85000000);
+if(ext!=='zip')mem.set(hash,data);if(ext==='zip'&&depth===0){
+let z=await JSZip.loadAsync(data);guard(z,85000000);let pos=0;
 for(let x of Object.values(z.files)){if(x.dir)continue;let path=x.name,short=path.split('/').pop();
-try{if(x._data?.uncompressedSize>20000000)throw Error('文件过大');let items=await parseBytes(short,await x.async('uint8array'),1);out.push(...items.map(d=>({...d,path})))}catch(e){out.push({file:short,path,text:'',status:e.message})}}
+showProgress(short,++pos,Object.values(z.files).filter(x=>!x.dir).length);try{if(x._data?.uncompressedSize>20000000)throw Error('文件过大');let items=await parseBytes(short,await x.async('uint8array'),1);out.push(...items.map(d=>({...d,path})))}catch(e){out.push({file:short,path,text:'',status:'未解析 · '+problem(e),reject:true})}}
 return out}
-if(['docx','pptx','xlsx'].includes(ext)){
+mem.set(hash,data);if(['docx','pptx','xlsx'].includes(ext)){
 let z=await JSZip.loadAsync(data);guard(z);const doc=async k=>xml(await z.file(k).async('string'));
 if(ext==='docx')nodes(await doc('word/document.xml'),'p').forEach((p,i)=>out.push('段'+(i+1)+' '+txt(p,'t')));
 if(ext==='pptx')for(let s of Object.keys(z.files).filter(x=>/^ppt\/slides\/slide\d+.xml$/.test(x)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){
@@ -50,11 +50,44 @@ out=t.split(/\r?\n/).map((s,i)=>'第'+(i+1)+'行 '+s)
 }else throw Error('格式未支持，待人工核查');
 let text=out.join('\n').trim();if(!text)return [{file:name,text:'',hash,status:'无提取文本，需 OCR'}];
 return [{file:name,text:text.slice(0,250000),hash,status:text.length>250000?'文本截断':'已解析'}]}
+function problem(e){return /password|encrypted/i.test(e.message)?'受密码保护，请使用获授权的可读副本':/invalid pdf|pdf structure|formaterror|unexpected|header/i.test(e.message)?'文件结构损坏，请核对原件':e.message.slice(0,120)}
 async function parseFile(f){if(f.size>60000000)throw Error('单文件最大 60 MB');return parseBytes(f.name,new Uint8Array(await f.arrayBuffer()))}
-function factsFor(docs){return docs.flatMap((d,di)=>hint(d.text).map(x=>({di,dim:x.dim,kind:x.kind,title:(x.kind==='ask'?'待核':'候选')+' · '+dims[x.dim],detail:x.line.slice(0,130),ask:guide[x.dim],file:d.file,quote:x.line.slice(0,350),loc:x.line.match(/^(第\d+[页行]|段\d+|幻灯片 \d+|.{1,28} [A-Z]+\d+ )/)?.[0]||'原文片段',auto:true})))}
+
+// Keep location with each line and carry it across paragraphs. Never reuse packet presets.
+function cleanField(s){
+ return (s||'').replace(/^(第\d+[行页]|段\d+|幻灯片 \d+)\s*/,'').split(/\s*(?:项目名称|技术成熟度|项目名称|申报单位|主体名称|统一社会信用代码|团队分工|项目团队|核心团队|TRL\s*\d|第\d+[行页]|段\d+)\s*[:：]?/i)[0].trim()
+}
 function readTitle(docs){
-const t=docs.map(x=>x.text).join('\n'),m=t.match(/(?:项目名称|课题名称|项目名)[：:\s]*(?:第\d+行 |段\d+ )?([^\n|，]{3,65})/),org=t.match(/(?:申报单位|主体名称|单位全称)[：:\s]*(?:第\d+行 |段\d+ )?([^\n|，]{3,45})/);
-return {title:m?.[1]?.trim()||docs[0]?.file.split('.')[0]||'',org:org?.[1]||'',trl:t.match(/TRL\s*([1-9])\b/i)?.[1]||'',team:t.match(/(?:团队分工|项目团队|核心团队)[：:\s]*(?:第\d+行 |段\d+ )?([^\n]{3,90})/)?.[1]||''}}
+ let x=docs.map(d=>d.text).join('\n').replace(/[\t ]*([：:])[\t ]*/g,'：').replace(/([一-龥]) +(?=[一-龥])/g,'$1').replace(/\r/g,'\n');
+ const get=(k,n=80)=>cleanField((x.match(new RegExp('(?:'+k+')[：\\s]*(?:第\\d+[行页] |段\\d+ )?([^\\n|。；]{2,'+n+'})','i'))||[])[1]);
+ return {title:get('项目名称|课题名称|项目名|项目题目|项目全称|project name')||docs.find(d=>d.text)?.file.replace(/\.[^.]+$/,'')||'',org:get('申报单位|申报主体|主体名称|单位全称|公司名称|申报机构|申请单位').replace(/([一-龥])\s+(?=\d)/g,'$1'),team:get('团队分工|项目团队|核心团队|团队成员|团队简介'),trl:x.match(/(?:TRL|技术成熟度等级|技术成熟度)\s*(?:[：:=-]|为)?\s*([1-9])(?!\d)/i)?.[1]||''}
+}
+function factsFor(docs){
+ return docs.flatMap((d,di)=>{
+ let loc='',all=[],dups=new Set();
+ for(let line of d.text.split('\n')){
+ let a=line.match(/^(第\d+[页行]|段\d+|幻灯片 \d+|.{1,40}?\s[A-Z]{1,3}\d+\b)/);
+ if(a)loc=a[1];
+ for(let h of hint(line)){
+ let at=loc||'原文片段',key=[at,h.dim,h.line].join('|');
+ if(dups.has(key))continue;dups.add(key);
+ if(/\.xlsx$/i.test(d.file)&&a){let sheet=a[1].replace(/\s[A-Z]+\d+$/,'');let hit=h.line.split(' | ').find(z=>domain[h.dim].test(z));let ref=hit?.match(/\b[A-Z]{1,3}\d+\b/)?.[0];if(ref)at=sheet+' '+ref}
+ let pg=+(at.match(/^第(\d+)页/)?.[1]||0),needs=/OCR|失败/.test(d.pages?.[pg-1]?.status||'');
+ let excerpt=h.line.replace(/^(第\d+[页行]|段\d+|幻灯片 \d+)\s*/,'').trim();
+ all.push({di,dim:h.dim,kind:needs?'ask':h.kind,title:(needs?'OCR 待核':h.kind==='ask'?'待核':h.kind==='bad'?'限制':'候选')+' · '+dims[h.dim],detail:excerpt.slice(0,180),ask:guide[h.dim],file:d.file,quote:excerpt.slice(0,450),loc:at,auto:true,priority:h.level})
+ }}
+ return all.sort((a,b)=>b.priority-a.priority).slice(0,160)
+ })
+}
+function ingestSignals(c){
+ c.signals=c.facts.map(f=>({doc:f.doc,loc:f.loc,title:f.title,body:f.detail,date:'',time:iso(),ref:f.file,cluster:f.doc+'/'+f.loc,type:'申报原文',side:f.kind==='bad'?'相反':f.kind==='good'?'申请方自述':'待核'}));
+ for(let i of c.docs){
+ let d=db.docs[i];d.domain??=c.facts.find(f=>f.doc===i)?[1,2,2,2,3,5,4,5][c.facts.find(f=>f.doc===i).dim]:1;
+ d.collected??=iso();
+ if(!c.signals.some(s=>s.doc===i))c.signals.push({doc:i,loc:'',title:d.file,body:d.status,date:'',time:iso(),ref:d.file,cluster:d.hash,type:'申报附件',side:'待核'})
+ }
+}
+
 async function boardExport(){
 let zip=new JSZip(),esc=s=>enc(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''),ns='http://schemas.openxmlformats.org/',R=ns+'officeDocument/2006/relationships',S=ns+'spreadsheetml/2006/main',rels=rows=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+rows.map(([t,p],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+R+'/'+t+'" Target="'+p+'"/>').join('')+'</Relationships>';
 let tables=[['跟进台账',[['模拟编号','名称','责任人','业务节点','技术门禁','技术报告','市场报告','基准','计划','预计','实际','偏差天','预警','下一步'],...db.board.map(r=>[r.id,r.title,r.owner,'M'+r.m,r.gate,r.tech,r.market,r.original||r.due,r.due,r.expect,r.done,light(r).n,light(r).label,r.task])]],['跟进日志',[['模拟编号','日期','经办','动作'],...db.events.map(e=>[e.ref,e.time,e.role,e.action]),...db.board.flatMap(r=>(r.logs||[]).map(s=>[r.id,'','导入',s]))]],['评审记录',[['模拟编号','轨道','均分','极差','建议','签认','办理意见'],...db.cases.map(c=>[c.id,c.track,Number(ruling(c).mean)||ruling(c).mean,ruling(c).range?+ruling(c).range:'',ruling(c).label,c.dec?.time,c.dec?.opinion])]]];

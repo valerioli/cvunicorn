@@ -11,7 +11,7 @@ function summaryBox(c,p,r){
 let n=c.track==='I'?5:8,h=c.gates?.filter(x=>x==='通过').length||0,
 g=c.dec?'已签认 · '+c.dec.label:r.label==='待补'?'资格待核':c.gates.includes('否决')?'否决建议 C':r.label==='待评'?'可进盲评':('待签认 · '+r.label),
 need=c.facts.find(f=>f.dim===3&&!f.closed),next=c.dec?.owner||'项目经理';
-return '<div class="tri"><section><small>'+(c.track==='I'?'概念验证':'中试产业化')+'　'+h+' / '+n+' 通过</small><strong>'+g+'</strong><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(c.gates?.[i]==='通过'?'pass':c.gates?.[i]==='否决'?'no':'')+'"></i>').join('')+'</div><p>技术服务 · '+enc(c.service||'待核')+'　扶持 · '+enc(c.support||'未定')+'　投资 · '+enc(c.invest||'未定')+'</p></section><section><small>优先核验 '+(p?.preset?' · 预研人工对照基线':'')+'</small><strong>'+enc(p?.title||'暂无未决疑点')+'</strong><p>'+enc(p?.detail||'仍需按流程独立评审')+'</p></section><section><small>中心承接　·　'+btn('查设备','match','','link')+'</small><strong>'+enc(need?.title||'能力与窗口待核')+'</strong><p>'+enc(need?.detail||'按材料、工况及连续时长查可用工位。')+'</p></section></div>'}
+return '<div class="tri"><section><small>'+(c.track==='I'?'概念验证':'中试产业化')+'　'+h+' / '+n+' 通过</small><strong>'+g+'</strong><div class="ticks">'+Array.from({length:n},(_,i)=>'<i class="'+(c.gates?.[i]==='通过'?'pass':c.gates?.[i]==='否决'?'no':'')+'"></i>').join('')+'</div><div class="badges">'+['service','support','invest'].map((k,i)=>'<span>'+['技服','扶持','投资'][i]+'<b>'+enc(c[k]||'待核')+'</b></span>').join('')+'</div><small>'+c.docs.length+' 份原档　'+new Set(c.facts.map(x=>x.dim)).size+' / 8 维有记录</small></section><section><small>优先核验 '+(p?.preset?' · 预研人工对照基线':'')+'</small><strong>'+enc(p?.title||'暂无未决疑点')+'</strong>'+focusPlot(c)+'<p>'+enc(c.tool===2&&!p?.closed&&p?.loc?.endsWith('F7')?'边部 16.4 > 15，卷均值恰好达线。':p?.detail||'按流程独立评审')+'</p>'+(p?sourceBtn(p.doc,p.loc,'核验依据',c.facts.indexOf(p)):'')+'</section><section><small>中心承接　·　'+btn('查设备','match','','link')+'</small><strong>'+enc(need?.title||'能力与窗口待核')+'</strong>'+(c.tool?bar(spec(c)[0],spec(c)[3],1,spec(c)[2],spec(c)[3]===1?blue:red):'')+'<p>'+enc(need?.detail||'按材料、工况及连续时长查可用工位。')+'</p></section></div>'}
 function modelView(c,b){
 let stop=halt(c,b);
 if(stop)return '<div class="inset stack"><h2>条件推演暂未开放</h2>'+note(stop)+'<p>完成资格核对和三方盲评，再在八维证据中选择材料并保存判断。至少四维有独立依据，且包含实测或重复性。有冲突需记录裁定。</p>'+btn('查看资格与评审','tab',1)+'</div>';
@@ -23,12 +23,12 @@ function showProgress(what,k,n){
 if($('fileResult'))$('fileResult').innerHTML='<progress value="'+k+'" max="'+n+'"></progress><b>'+enc(what)+'</b>　'+k+' / '+n+'<div id="ocrMsg"></div>'}
 document.addEventListener('dragover',e=>{if($('files'))e.preventDefault()})
 document.addEventListener('drop',e=>{if(!$('files'))return;e.preventDefault();$('files').files=e.dataTransfer.files;processFiles()})
-let workerReady,currentMark,previewSeq=0;
+let workerReady,currentMark,previewSeq=0,lastPdf;
 async function ocrPage(canvas){
 const base=new URL('.',location.href).href;
 workerReady??=Tesseract.createWorker(['chi_sim','eng'],1,{workerPath:base+'worker.min.js',workerBlobURL:false,langPath:base.replace(/\/$/,''),corePath:base+'tesseract-core-lstm.wasm.js',logger:e=>{if(e.status==='recognizing text'&&$('ocrMsg'))$('ocrMsg').textContent='本机文字识别 '+Math.round(100*e.progress)+'%'},errorHandler:()=>{workerReady=null}});
-let w=await workerReady,v=await w.recognize(canvas),r=v.data;
-return {text:r.text.trim().replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])/g,'$1'),status:r.confidence<46||r.text.trim().length<3?'识别失败 · 人工核对':'OCR 待核',confidence:r.confidence}}
+let w=await workerReady,v=await w.recognize(canvas,{},{text:true,blocks:true}),r=v.data;let boxes=(r.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.map(l=>({s:l.text,x:l.bbox.x0/canvas.width,y:l.bbox.y0/canvas.height,w:(l.bbox.x1-l.bbox.x0)/canvas.width,h:(l.bbox.y1-l.bbox.y0)/canvas.height})))).slice(0,350);
+return {boxes,text:r.text.trim().replace(/([\u4e00-\u9fff]) +(?=[\u4e00-\u9fff])/g,'$1'),status:r.confidence<46||r.text.trim().length<3?'识别失败 · 人工核对':'OCR 待核',confidence:r.confidence}}
 async function pdfOpen(data){
 const lib=await import('./pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';
 return lib.getDocument({data:data.slice(),isEvalSupported:false,useSystemFonts:true,stopAtErrors:false}).promise}
@@ -50,46 +50,48 @@ for(let i=1;i<=n;i++){
 if(stamp!==job)throw Error('已中止本次读取');
 showProgress(file+' · 已处理页数',i-1,n);
 let pg;
-try{if(d){let p=await d.getPage(i),text=(await p.getTextContent()).items.map(t=>t.str).join(' ').trim();if(text.replace(/\s/g,'').length>=10)pg={text,status:'已提取'}}
+try{if(d){let p=await d.getPage(i),items=(await p.getTextContent()).items,text=items.map(t=>t.str+(t.hasEOL?'\n':' ')).join('').replace(/([一-龥]) +(?=[一-龥])/g,'$1').trim();if(text.replace(/\s/g,'').length>=10&&!text.includes('\uFFFD')){let ops=await p.getOperatorList(),mix=text.length<125&&ops.fnArray.some(v=>[82,85,86,87].includes(v));if(mix){let scan=await ocrPage((await raster(raw,d,i)).can);pg={boxes:scan.boxes,text:text+'\n'+scan.text,status:scan.text?'OCR 混排待核':'图层未读 · 请核原件'}}else pg={text,status:'已提取'}}}
 if(!pg)pg=await ocrPage((await raster(raw,d,i)).can)
 }catch{pg={text:'',status:'读取失败 · 可重试'}}
 pages.push({...pg,text:pg.text.slice(0,24000)});showProgress(file+' · 已处理页数',i,n)}
 }finally{await d?.destroy()}
 let failures=pages.filter(p=>p.status.includes('失败')).length;
-return {file,hash,pages,text:pages.map((p,i)=>p.status.includes('失败')?'':'第'+(i+1)+'页 '+p.text.replace(/\n/g,' ')).join('\n'),status:failures?failures+' 页失败 · 请核对':n+' 页已读取'}}
-function pageable(d){return !!(d?.pages||d&&/\.(png|jpeg|jpg|webp|pdf|bmp)$/i.test(d.file)&&db.label==='赛包离线')}
+return {file,hash,pages,text:pages.map((p,i)=>p.status.includes('失败')?'':'第'+(i+1)+'页 '+p.text).join('\n'),status:failures?failures+' 页失败 · 请核对':n+' 页已读取'+(pages.some(p=>p.status.includes('OCR'))?' · OCR 待核':'')}}
+function pageable(d){return !!(d?.snap||d?.pages||d&&/\.(png|jpeg|jpg|webp|pdf|bmp)$/i.test(d.file)&&db.label==='赛包离线')}
 function evidenceAnchor(f){
 let d=db.docs[f.doc],n=+(f.loc||'').match(/(?:第|P\.?\s*)?(\d+)\s*(?:页|$)/i)?.[1]||1;
-return (f.preset?tag('预研人工对照基线')+' ':'')+(pageable(d)?btn('打开原件 · 第 '+n+' 页','showPage',[f.doc,n,f.j].join('/'),'link','file'):'')}
-async function previewPage(i,pg=1,j=-1,retry=false){
+return (f.preset?tag('预研人工对照基线')+' ':'')+(d?.snap&&!/\.pdf$/i.test(d.file)?sourceBtn(f.doc,f.loc,'打开原件 · '+f.loc,f.j):pageable(d)?btn('打开原件 · 第 '+n+' 页','showPage',[f.doc,n,f.j].join('/'),'link','file'):'')}
+async function previewPage(i,pg=1,j=-1,retry=false,where='',term='',forceCopy=false){
 let d=db.docs[i],c=get(),serial=++previewSeq;
-if(!pageable(d)||(!manager()&&!c.docs.includes(i)))return;
-let doc,raw=mem.get(d.hash),isPdf=/\.pdf$/i.test(d.file);
+if(lastPdf){lastPdf.destroy().catch(()=>{});lastPdf=null}if(!pageable(d)||(!manager()&&!c.docs.includes(i)))return;
+let nativeImage=d.reflow&&/\.(png|jpe?g|webp|bmp)$/i.test(d.file)&&!forceCopy;
+let doc,raw=mem.get(d.hash),isPdf=(!nativeImage&&!!d.snap)||/\.pdf$/i.test(d.file);
 panel('核验原页','<p>准备原件…</p>','','pg');
 try{
-if(!raw&&db.label==='赛包离线'&&i<window.onsite.docs.length&&d.hash===window.onsite.docs[i].hash){
-let resp=await fetch('./asset/'+i);if(resp.ok)raw=new Uint8Array(await resp.arrayBuffer())}
+raw=await fetchBytes(i,isPdf&&!!d.snap);if(serial!==previewSeq)return;
 if(raw&&isPdf)doc=await pdfOpen(raw);
 let total=doc?.numPages||d.pages?.length||1;if(!(pg>=1&&pg<=total))pg=1;
 let ref=[i,pg,j],im=raw?await raster(raw,doc,pg):null,refkey=d.hash+'-'+pg;
 if(serial!==previewSeq||!sheet.open||drawerKey!=='pg')return;
-let page=d.pages?.[pg-1],line=page?.text||d.text.split('\n').find(t=>t.startsWith('第'+pg+'页 '))||'',f=c.facts[j],marks=c.notes?.[refkey]||[],canedit=manager()&&c.docs.includes(i)&&!c.dec;
+let page=d.pages?.[pg-1];if(d.imgRect&&isPdf&&page?.boxes){let [x,y,w,h]=d.imgRect;page={...page,boxes:page.boxes.map(b=>({...b,x:x+w*b.x,y:y+h*b.y,w:w*b.w,h:h*b.h}))}}let line=page?.text||d.text.split('\n').find(t=>t.startsWith('第'+pg+'页 '))||'',f=c.facts[j],marks=c.notes?.[refkey]||[],canedit=manager()&&c.docs.includes(i)&&!c.dec;
 if(retry&&raw&&canedit){
 let x=await ocrPage(im.can);if(serial!==previewSeq||!sheet.open||drawerKey!=='pg')return;
 addNotation(c,refkey,x.status+'　'+(x.text||'无可读文本'),null);marks=c.notes[refkey];save('第 '+pg+' 页本机 OCR 重试')}
-panel('原页核验 · '+pg+' / '+total,'<div class="stack"><b>'+enc(d.file)+'</b><div class="between">'+(pg>1?btn('上一页','showPage',[i,pg-1,j].join('/')):'')+tag(page?.status||'原件')+(pg<total?btn('下一页','showPage',[i,pg+1,j].join('/')):'')+'</div>'+(raw?'<div id="folio"></div>':note('当前浏览器没有原件。重选同一文件并核对指纹后恢复。')+inp('restoreFile','','file'))+(f?'<div>'+tag(f.preset?'预研人工对照基线':'材料定位')+'　'+enc(f.title)+'<p>'+enc(f.quote)+'</p></div>':'')+'<details '+(!raw?'open':'')+'><summary>原始提取文本</summary><p>'+enc(line||'本页未提取到文字')+'</p></details>'+marks.map((m,k)=>'<div class="note"><b>V'+(k+1)+'　'+enc(m.who)+'　'+m.time+'</b><p>'+enc(m.text)+'</p></div>').join('')+(canedit?lab('拖动框选，可填写核对意见或更正值',area('markText')):'')+'<div class="tiny">只保留版本，不改原文 · 文件指纹 '+enc(d.hash.slice(0,16))+'</div></div>',(canedit?(raw?btn('本页重识别','retryPage',ref.join('/')):'')+btn('保存批注','annotate','','primary'):'')+btn('完成','close'),'pg');
+panel('原页核验 · '+pg+' / '+total,'<div class="stack"><b>'+enc(d.file)+'</b>'+(d.reflow&&!nativeImage?tag('本机排印阅览件 · 版式以原件为准'):'')+toolsFor(i,where||f?.loc||'')+'<div class="between">'+(pg>1?btn('上一页','showPage',[i,pg-1,j].join('/')):'')+tag(page?.status||'原件')+(pg<total?btn('下一页','showPage',[i,pg+1,j].join('/')):'')+'</div>'+(raw?'<div class="pager"><div id="thumbs"></div><div id="folio"></div></div>':note('当前浏览器没有原件。重选同一文件并核对指纹后恢复。')+inp('restoreFile','','file'))+(f?'<div>'+tag(f.preset?'预研人工对照基线':'材料定位')+'　'+enc(f.title)+'<p>'+enc(f.quote)+'</p></div>':'')+'<details '+(!raw?'open':'')+'><summary>原始提取文本</summary><p>'+enc(line||'本页未提取到文字')+'</p></details>'+marks.map((m,k)=>'<div class="note"><b>V'+(k+1)+'　'+enc(m.who)+'　'+m.time+'</b><p>'+enc(m.text)+'</p></div>').join('')+(canedit?(f?lab('更正字段 · '+enc(f.title),inp('correct',f.correction?.value||'')):'')+lab('拖动框选，可填写核对意见或更正值',area('markText')):'')+'<div class="tiny">只保留版本，不改原文 · 文件指纹 '+enc(d.hash.slice(0,16))+'</div></div>',(canedit?(raw?btn('本页重识别','retryPage',ref.join('/')):'')+btn('保存批注','annotate','','primary'):'')+btn('完成','close'),'pg');
 currentMark={ref,refkey,c};
 if(!raw){$('restoreFile').onchange=async e=>{const b=new Uint8Array(await e.target.files[0].arrayBuffer());if(await fileHash(b)!==d.hash)return err('指纹不符，请选择原件。');mem.set(d.hash,b);previewPage(...ref)};return}
 let {can,lines}=im,el=$('folio');el.append(can);
 const box=(r,cl)=>{const x=document.createElement('i');x.className=cl;Object.assign(x.style,{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'});el.append(x);return x}
-let key=(f?.quote||'').replace(/\s/g,'');if(key)for(let l of lines){let s=l.s.replace(/\s/g,'');if(s.length>3&&(key.includes(s)||s.includes(key)))box(l,'match')}
+if(doc&&total>1)thumbNav($('thumbs'),doc,pg,i,j,serial);
+let key=term||f?.quote||where||'';const found=matchBoxes(lines,page,key,box);
+if(key&&!found)el.insertAdjacentHTML('afterend','<small class="nohit">已到本页，未精确匹配文字。请对照原件框选。</small>')
 marks.forEach(m=>{if(m.box)box(m.box,'old')})
 if(canedit){let a,r;const at=e=>{let rect=can.getBoundingClientRect();return [(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height].map(x=>Math.max(0,Math.min(1,x)))};
 can.onpointerdown=e=>{a=at(e);can.setPointerCapture(e.pointerId)};
 can.onpointermove=e=>{if(!a)return;let b=at(e);r?.remove();currentMark.box={x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0]),h:Math.abs(a[1]-b[1])};r=box(currentMark.box,'new')};can.onpointerup=can.onpointercancel=()=>a=null}
-}catch{err('本页暂时无法渲染，请重开原件或使用提取文本。')}finally{await doc?.destroy()}}
+}catch{err('本页暂时无法渲染，请重开原件或使用提取文本。')}finally{if(serial!==previewSeq||!sheet.open||!doc||doc.numPages<=1)await doc?.destroy();else{lastPdf=doc}}}
 function addNotation(c,key,text,box){c.notes??={};(c.notes[key]??=[]).push({who:roles[role],time:iso(),text,box})}
-function annotate(c){let m=currentMark;if(m?.c!==c||c.dec||!val('markText'))return err('请先填写核对意见。');addNotation(c,m.refkey,val('markText'),m.box);save('原件第 '+m.ref[1]+' 页批注');previewPage(...m.ref)}
+function annotate(c){let m=currentMark;if(m?.c!==c||c.dec||!val('markText'))return err('请先填写核对意见。');let f=c.facts[m.ref[2]],a=val('markText');if(f&&f.doc===m.ref[0]&&$('correct')&&val('correct')){let correction={from:f.correction?.value||f.quote,value:val('correct'),key:m.refkey,box:m.box,time:iso(),reason:a};(f.revisions??=[]).push(correction);f.correction=correction;a=correction.from+' → '+correction.value+'　'+a;if(c.picks)delete c.picks[f.dim];dirtyGate(c,-1)}addNotation(c,m.refkey,a,m.box);save('原件第 '+m.ref[1]+' 页批注');previewPage(...m.ref)}
 
 function fork(o,all,path=[o],ratio=1){
 return (o.owners||[]).map(([name,share,key])=>{
@@ -104,10 +106,10 @@ for(let a of signals){let key=a.cluster||a.title;group.set(key,[...(group.get(ke
 return '<div class="inset stack"><div class="between"><h2>主体核对 · '+enc(c.subject||'待补主体')+'</h2>'+''+'</div>'+
 (o?'<div>'+tag('模拟回执 · 全称一致')+' '+enc(o.code||'代码未核')+'　'+enc(o.state)+' '+(o.doc!=null?btn('核对原记录','src',o.doc,'link'):'')+fork(o,all)+'</div>'+note('同一路径按持股比例相乘，不据此判断实际控制人。不同路径可能重叠，分开列示。')+(o.changes.length?'<details><summary>登记变更 · '+o.changes.length+' 条</summary>'+o.changes.map(([date,k,a,b])=>'<div class="line"><b>'+enc(date)+'　'+enc(k)+'</b><p>'+enc(a)+' → '+enc(b)+'</p></div>').join('')+'</details>':''):note('暂无匹配的登记回执。先查材料里的主体全称、曾用名、持股和授权范围。'))+
 '<details><summary>材料中的主体、权属与商业化线索 · '+lines.length+'</summary>'+lines.map(([i,x])=>'<div class="line">'+enc(x.slice(0,185))+' '+btn('回到材料','src',i,'link')+'</div>').join('')+'</details><div class="between"><h2>公开信号与相反证据</h2>'+btn('登记线索','addSignal','','','plus')+'</div>'+[...group].map(([key,a])=>'<details open><summary>'+enc(key)+' · '+a.length+' 条归为一组</summary>'+a.map(s=>'<div class="fork">'+tag(s.type)+' '+tag(s.side)+' <b>'+enc(s.title)+'</b><p>'+enc(s.body)+'</p><span class="sub">原发 '+enc(s.date)+'　收录 '+enc(s.time)+'　'+enc(s.ref)+'</span></div>').join('')+'</details>').join('')+note('模拟登记。相同首发归为一组，转载和传闻不加权。企业核验、学历和征信均为未验。仅可通过独立授权渠道核实。')+'</div>'}
-function signalPanel(c){panel('登记材料线索','<div class="stack">'+note('仅限获准的模拟材料。不得填写个人信息。')+lab('标题',inp('sig'))+lab('同源组 · 转载沿用原稿标识',inp('cluster'))+lab('材料页码或回执编号',inp('refcode'))+lab('原发日期',inp('ori','','date','max="'+iso().slice(0,10)+'"'))+lab('类型',sel('stype',['首发','引用','转载','传闻'],0))+lab('方向',sel('side',['待核实','支持材料','相反材料'],0))+lab('主张、口径及限制',area('sbody'))+'</div>',btn('确认登记','storeSignal','','primary'))}
+function signalPanel(c){panel('登记材料线索','<div class="stack">'+note('仅限获准的模拟材料。不得填写个人信息。')+lab('关联原档 · 必选',sel('signalDoc',['选择材料',...c.docs.map(i=>db.docs[i].file)],0))+lab('标题',inp('sig'))+lab('同源组 · 转载沿用原稿标识',inp('cluster'))+lab('材料页码或回执编号',inp('refcode'))+lab('原发日期',inp('ori','','date','max="'+iso().slice(0,10)+'"'))+lab('类型',sel('stype',['首发','引用','转载','传闻'],0))+lab('方向',sel('side',['待核实','支持材料','相反材料'],0))+lab('主张、口径及限制',area('sbody'))+'</div>',btn('确认登记','storeSignal','','primary'))}
 function storeSignal(c){
 if(!['sig','refcode','cluster','sbody','ori'].every(k=>val(k))||!$('ori').validity.valid)return err('请填写标题、同源组、编号、原发日与依据。');
-let s={title:val('sig'),type:$('stype').selectedOptions[0].textContent,side:$('side').selectedOptions[0].textContent,body:val('sbody'),cluster:val('cluster'),ref:val('refcode'),date:val('ori'),time:iso()};
+if(!+val('signalDoc'))return err('请选择对应原档。');let s={doc:c.docs[+val('signalDoc')-1],loc:val('refcode'),title:val('sig'),type:$('stype').selectedOptions[0].textContent,side:$('side').selectedOptions[0].textContent,body:val('sbody'),cluster:val('cluster'),ref:val('refcode'),date:val('ori'),time:iso()};
 if(c.signals?.some(x=>x.ref===s.ref&&x.body===s.body))return err('相同回执已登记。');
 (c.signals??=[]).push(s);c.signals.sort((a,b)=>b.date.localeCompare(a.date));commit('已登记材料线索，未改动评审。')}
 function engineering(c){
