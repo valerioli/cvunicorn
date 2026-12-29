@@ -25,6 +25,20 @@ const nodes=(d,t)=>Array.from(d.getElementsByTagNameNS('*',t)),xml=t=>{let doc=n
 function decoder(data){try{return new TextDecoder('utf-8',{fatal:true}).decode(data)}catch{return new TextDecoder('gb18030').decode(data)}}
 function guard(z,limit=35000000){
 let items=Object.values(z.files);if(items.length>2500||items.reduce((n,e)=>n+(e._data?.uncompressedSize||0),0)>limit)throw Error('压缩包解压量超过演练上限，请分批。')}
+async function dateReader(zip,book){
+ const xf=zip.file('xl/styles.xml');if(!xf)return (_,v)=>v;
+ const doc=xml(await xf.async('string')),custom=new Map(nodes(doc,'numFmt').map(t=>[+t.getAttribute('numFmtId'),t.getAttribute('formatCode')||'']));
+ const types=Array.from(nodes(doc,'cellXfs')[0]?.children||[]).map(t=>{
+ let id=+t.getAttribute('numFmtId'),pattern=(custom.get(id)||'').replace(/"[^"]*"|\\.|\[[^\]]*\]/g,'');
+ return [14,15,16,17,22,27,28,29,30,31,34,35,36,50,51,52,53,54,55,56,57,58].includes(id)||(/[yd]/i.test(pattern)&&/[md]/i.test(pattern))});
+ const offset=/^(1|true)$/i.test(nodes(book,'workbookPr')[0]?.getAttribute('date1904')||'');
+ return (node,v)=>{
+  let n=Number(v);
+  if(!types[+node.getAttribute('s')]||!v||!['','n'].includes(node.getAttribute('t')||'')||!Number.isFinite(n)||n<0||n>2958465)return v;
+  if(!offset&&Math.floor(n)===60)return v;
+  let ms=Date.UTC(offset?1904:1899,offset?0:11,offset?1:31)+Math.round((n-(!offset&&n>60?1:0))*86400)*1000;
+  let stamp=new Date(ms).toISOString();return stamp.slice(0,10)+(stamp.slice(11,19)==='00:00:00'?'':' '+stamp.slice(11,19))
+ }}
 async function parseBytes(name,data,depth=0){
 let ext=name.split('.').pop().toLowerCase(),out=[],hash=await fileHash(data);
 if(ext!=='zip')mem.set(hash,data);if(ext==='zip'&&depth===0){
@@ -39,11 +53,11 @@ if(ext==='pptx')for(let s of Object.keys(z.files).filter(x=>/^ppt\/slides\/slide
 let p=await doc(s);out.push('幻灯片 '+s.match(/\d+/)[0]+' '+nodes(p,'t').map(t=>t.textContent).join(' '))}
 if(ext==='xlsx'){
 let strings=z.file('xl/sharedStrings.xml')?nodes(await doc('xl/sharedStrings.xml'),'si').map(i=>txt(i,'t')):[];
-let pages=nodes(await doc('xl/workbook.xml'),'sheet'),rels=nodes(await doc('xl/_rels/workbook.xml.rels'),'Relationship');
+let book=await doc('xl/workbook.xml'),fmtExcel=await dateReader(z,book),pages=nodes(book,'sheet'),rels=nodes(await doc('xl/_rels/workbook.xml.rels'),'Relationship');
 for(let [i,p] of pages.entries()){
 let rel=rels.find(r=>r.getAttribute('Id')===p.getAttribute('r:id')),target=rel?.getAttribute('Target')||'worksheets/sheet'+(i+1)+'.xml';
 let sh=await doc(target.startsWith('/')?target.slice(1):'xl/'+target);
-for(let row of nodes(sh,'row'))out.push(p.getAttribute('name')+' '+nodes(row,'c').map(c=>{let v=txt(c,'v'),f=txt(c,'f');return c.getAttribute('r')+' '+(c.getAttribute('t')==='s'?strings[+v]||'':v||txt(c,'t'))+(f?' [='+f+']':'')}).join(' | '))}}
+for(let row of nodes(sh,'row'))out.push(p.getAttribute('name')+' '+nodes(row,'c').map(c=>{let v=fmtExcel(c,txt(c,'v')),f=txt(c,'f');return c.getAttribute('r')+' '+(c.getAttribute('t')==='s'?strings[+v]||'':v||txt(c,'t'))+(f?' [='+f+']':'')}).join(' | '))}}
 }else if(/^(pdf|png|jpe?g|webp|bmp)$/.test(ext)){return [await readScans(name,data,hash,ext)]}else if(['csv','txt','json','html','htm','xml','md','log','eml'].includes(ext)){
 let t=decoder(data);if(/^(htm|html|xml)$/.test(ext))t=t.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<[^>]+>/g,' ');
 out=t.split(/\r?\n/).map((s,i)=>'第'+(i+1)+'行 '+s)

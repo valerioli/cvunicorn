@@ -256,10 +256,10 @@ async function gridOf(d,raw,spot){
  }else{
   let z=await JSZip.loadAsync(raw);guard(z);
   const get=async k=>xml(await z.file(k).async('string')), shared=z.file('xl/sharedStrings.xml')?nodes(await get('xl/sharedStrings.xml'),'si').map(a=>txt(a,'t')):[], rels=nodes(await get('xl/_rels/workbook.xml.rels'),'Relationship');
-  for(let a of nodes(await get('xl/workbook.xml'),'sheet')){
+  let book=await get('xl/workbook.xml'),fmtExcel=await dateReader(z,book);for(let a of nodes(book,'sheet')){
    let to=rels.find(r=>r.getAttribute('Id')===a.getAttribute('r:id'))?.getAttribute('Target');if(!to)continue;
    const sh=await get(to.startsWith('/')?to.slice(1):'xl/'+to);
-   sheets.push([a.getAttribute('name'),nodes(sh,'row').filter(row=>nodes(row,'c').length).map(row=>nodes(row,'c').map(t=>{let v=txt(t,'v');return [t.getAttribute('r')||'',t.getAttribute('t')==='s'?shared[+v]||'':v||txt(t,'t'),txt(t,'f')]}))])
+   sheets.push([a.getAttribute('name'),nodes(sh,'row').filter(row=>nodes(row,'c').length).map(row=>nodes(row,'c').map(t=>{let v=fmtExcel(t,txt(t,'v'));return [t.getAttribute('r')||'',t.getAttribute('t')==='s'?shared[+v]||'':v||txt(t,'t'),txt(t,'f')]}))])
   }
  }
  return sheets
