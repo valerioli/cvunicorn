@@ -76,5 +76,8 @@ export async function POST(req:Request,ctx:{params:Promise<{action:string[]}>}){
       response.set("Set-Cookie","__Host-mem_sid="+session+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age="+(session?43200:0));
     }
     return new Response(new Uint8Array(plain.subarray(sep+1)),{status,headers:response});
-  }catch{return unavailable(stage)}
+  }catch(error){
+    const issue = error instanceof Error ? (error.cause as {code?:string}|undefined)?.code : undefined;
+    return unavailable(stage==="relay" && issue && /^[A-Z0-9_]{3,40}$/.test(issue) ? "relay-"+issue : stage);
+  }
 }
