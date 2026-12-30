@@ -101,9 +101,9 @@ async function contactPrivacy(){
  (!r.item||r.item.response?button('privacyApply','提交隐私申请','primary'):''))
 }
 function login(mode='phone'){
- if(!['internal','staff','setup','experience'].includes(mode))mode='phone';
- const first=mode==='setup',phone=mode==='phone',invited=mode==='internal',demo=mode==='experience'&&conf.experience;
- const title=phone?'项目方手机登录':first?'设置中心管理员':invited?'接受内部邀请':demo?'体验账号登录':'内部登录',sms=conf.smsEnabled;
+ if(!['activate','staff','setup','experience'].includes(mode))mode='phone';
+ const first=mode==='setup',phone=mode==='phone',invited=mode==='activate',demo=mode==='experience'&&conf.experience;
+ const title=phone?'项目方手机登录':first?'设置中心管理员':invited?'激活帐号':'已有帐号',sms=conf.smsEnabled;
  page='login';
  document.body.className='login';header.innerHTML=brand+'<div class="account">'+(!first?button('showcase','项目集','link'):'')+language()+'</div>';
  main.innerHTML=`<section class="welcome"><div><div class="eyebrow">概念验证中心</div><h1>从第一份材料<br>到中试与转化</h1><p>申报项目，跟进验证节点，查阅技术与市场报告。</p></div>
@@ -116,14 +116,14 @@ function login(mode='phone'){
  <div class="phone-no">${field('手机号','phone','','tel','autocomplete="tel-national" inputmode="tel" maxlength="15" required pattern="([+]86 ?)?1[3-9][0-9]{9}" placeholder="中国大陆手机号"')}<span>+86</span></div>
  <div class="code">${field('验证码','code','','text','maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"')}${button('send','获取验证码','',sms?'':'disabled')}</div>
  ${sms?'<small>阿里云发送验证码，5 分钟有效，请勿转发。</small>':!conf.offline?'<p class="notice">短信验证暂不可用，请稍后重试。</p>':''}`:
- `<p>${first?'仅在这台电脑首次设置。':invited?'请填写中心发给你的内部邀请码。':demo?'仅可使用模拟资料，请勿提交真实信息。':'仅限中心工作人员与受邀专家。'}</p>
- ${invited?field("内部邀请码","invite","","text","required"):first?field('姓名','name','','text','required maxlength="40" autocomplete="name"'):''}
- ${field('账号','account','','text','required autocomplete="username" maxlength="32" placeholder="'+(invited||first?'字母开头，4 至 32 位':'输入登录账号')+'"')}
+ `${first?'<p>仅在这台电脑首次设置。</p>':demo?'<p>仅可使用模拟资料，请勿提交真实信息。</p>':''}
+ ${invited?field("激活码","invite","","text","required"):first?field('姓名','name','','text','required maxlength="40" autocomplete="name"'):''}
+ ${field('帐号','account','','text','required autocomplete="username" maxlength="32" placeholder="'+(invited||first?'字母开头，4 至 32 位':'输入帐号')+'"')}
  ${field('密码','password','','password','required minlength="10" maxlength="128" autocomplete="'+(invited||first?'new-password':'current-password')+'" placeholder="至少 10 位"')}`}
  ${demo&&!publicTrial?'<label class="tick"><input type="checkbox" name="rememberDemo">在本机保持登录 7 天</label>':''}
  ${phone?consentPanel():''}<p class="danger" role="alert" hidden></p><button class="primary full"  ${conf.offline||phone&&!sms?'disabled':''}>${phone?'进入我的项目':first||invited?title:'登录'}${ico('arrow')}</button>
  ${phone&&conf.experience?'<small class="trial">请用本人手机号收码。项目和材料仅限模拟。</small>':''}
- ${first?'':phone?button('staff','已有账户登录 · 中心人员与专家','minor full'):invited?button('staff','返回内部登录','link full'):(demo?'':button('internal','接受内部邀请','link full'))+button('login','项目方手机登录','minor full')}</form></section>`
+ ${first?'':phone||invited?button('staff','已有帐号','minor full'):button('login','项目方手机登录','minor full')}</form></section>`
 }
 function basicForm(){
  const f=u.profile||{};
@@ -523,7 +523,7 @@ async function submit(f){
  }
  if(f.id==='action'){
  let op=f.dataset.op;
- if(op==='invite'){let r=await api('invite',data);popup('请私下交给受邀人','<p>使用中心访问地址进入注册，选择内部邀请。不要将邀请码公布在公示页。</p><code>'+h(r.code)+'</code>');return}
+ if(op==='invite'){let r=await api('invite',data);popup('请私下交给受邀人','<p>请私下发送激活地址和一次性激活码。</p><p>'+h(location.origin+'/#activate')+'</p><code>'+h(r.code)+'</code>');return}
  if(op.startsWith('permit-')){
  for(let k of ['manual','investment','own'])data[k]=!!data[k];
  await api('permits/'+op.slice(7),{id:p.id,ticket:f.dataset.ticket,...data})
@@ -593,7 +593,7 @@ async function begin(){
  if(location.hash==='#login-en'||location.hash==='#register-en'){
   if(!I18n.en())I18n.toggle();history.replaceState(null,'','/'+location.hash.replace('-en',''))
  }
- if(['#login','#register','#staff','#experience','#phone'].includes(location.hash)){let mode=location.hash.slice(1);history.replaceState(null,'','/');return login(mode==='experience'&&!conf.experience?'phone':mode)}
+ if(['#login','#register','#staff','#activate','#experience','#phone'].includes(location.hash)){let mode=location.hash.slice(1);history.replaceState(null,'','/');return login(mode==='experience'&&!conf.experience?'phone':mode)}
  return showcase()
 }
 setInterval(async()=>{

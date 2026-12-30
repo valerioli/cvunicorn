@@ -168,7 +168,7 @@
         '<button data-pf="login" class="pf-signup">'+(signed?t('返回工作台','My workspace'):t('项目方手机登录','Mobile sign-in'))+svg('arrow')+'</button></div></nav>';
       main.innerHTML='<div class="pf-sheet">'+(selected===null?index():article(selected))+
         '<footer><span>'+t('膜研项目 · 先进膜材概念验证','Membrane · Advanced materials validation')+'</span>'+
-        (signed?'':'<button data-pf="staff">'+t('中心人员与专家 · 已有账户登录','Staff & reviewers · Sign in')+'</button>')+'</footer></div>';
+        (signed?'':'<button data-pf="staff">'+t('已有帐号','Existing account')+'</button>')+'</footer></div>';
       if(selected===null)rows()
     }
     function focus(selector, preventScroll=true) {

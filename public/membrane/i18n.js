@@ -12,14 +12,14 @@
 从第一份材料|From first proposal
 到中试与转化|to pilot and transfer
 申报项目，跟进验证节点，查阅技术与市场报告。|Apply, track milestones and read technical and market reports.
-接受内部邀请|Accept an invitation
+激活帐号|Activate account
 设置中心管理员|Set up the administrator
 注册申报账号|Create an applicant account
 登录|Sign in
 仅在这台电脑首次设置。|One-time setup on this computer only.
 未成立公司的团队也可以申报。|You can apply before forming a company.
 登录后查看属于你的项目和资料。|Sign in to view your projects and files.
-内部邀请码|Staff invitation code
+激活码|Activation code
 账号密码|Password
 短信验证码|Text message
 中心还未开通短信，暂时请用账号密码。|SMS is unavailable. Sign in with your username and password.
@@ -35,7 +35,8 @@
 账号|Username
 账号或已验证手机|Username or verified mobile
 字母开头，4 至 32 位|4–32 characters, starting with a letter
-输入登录账号|Enter your username
+帐号|Username
+输入帐号|Enter your username
 密码|Password
 至少 10 位|At least 10 characters
 已有账号，去登录|Already registered? Sign in
@@ -318,7 +319,7 @@ English · 英文版（选填）|English version (optional)
 已核对自动填写的内容，有权提交上述团队信息和材料。|I checked the suggested entries and have permission to submit these materials and team details.
 确认提交|Confirm submission
 请私下交给受邀人|Share privately with the reviewer
-使用中心访问地址进入注册，选择内部邀请。不要将邀请码公布在公示页。|Go to the center’s sign-in page and accept the invitation. Do not publish this code.
+请私下发送激活地址和一次性激活码。|Share the activation address and one-time code privately.
 已提交至验证中心|Submitted to the validation center
 复核意见已送达中心|Review sent to the center
 补件要求已送达项目方|Request sent to the applicant
@@ -377,18 +378,12 @@ English · 英文版（选填）|English version (optional)
 撤回同意并删除|Withdraw and erase
 撤回后将删除本人的手机账号、体验项目和附件，并立即退出。确认删除？|Erase your mobile account, trial projects and attachments and sign out immediately?
 请先阅读并同意隐私说明|Please review and accept the privacy notice.
-已有账户登录 · 中心人员与专家|Existing account · Staff and reviewers
+已有帐号|Existing account
 在本机保持登录 7 天|Stay signed in for 7 days on this computer
 手机号登录 / 注册|Sign in or join
 项目方手机登录|Sign in with a phone
 首次验证后自动注册。再次登录即可查看项目进度。|Your first verification creates your account. Sign in again to track your project.
 进入我的项目|Go to my projects
-中心人员与专家入口|Staff and reviewers
-内部登录|Staff sign-in
-返回内部登录|Back to staff sign-in
-体验账号登录|Sample workspace
-仅限中心工作人员与受邀专家。|For center staff and invited reviewers.
-请填写中心发给你的内部邀请码。|Enter the invitation code sent by the center.
 短信验证暂不可用，请稍后重试。|SMS verification is unavailable. Try again later.
 我的资料|My profile
 基本信息|Profile
