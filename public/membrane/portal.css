@@ -59,3 +59,16 @@ html:lang(en) .board .coltitle h3{font-size:15px}
 .profile-editor .person-grid label{min-width:0}.profile-editor .row.tools{margin-top:16px;justify-content:flex-start}
 @media(max-width:720px){.profile-editor .person-grid,dialog .profile-editor .person-grid{grid-template-columns:1fr;gap:8px}
  #basics:not(:empty){padding:15px}.profile-editor .person-grid label{margin:0}.profile-editor .row.tools{flex-wrap:wrap}}
+
+button.brand.public-link{border:0;padding:0;background:transparent;min-height:42px}
+.consent-group{margin:13px 0 5px}.consent-line{display:flex;gap:9px;align-items:flex-start;line-height:1.6;padding:7px;margin:1px -7px;border-radius:7px;color:#4e5e76}
+.consent-line input[type=checkbox]{margin:2px 0 0;cursor:pointer}
+.auth .consent-line label,.consent-line div,.auth .consent-line .inline{font-size:13px;font-weight:400;line-height:1.6;color:inherit;display:inline;margin:0;padding:0;min-height:0;background:transparent;border:0;cursor:pointer}
+.auth .consent-line .inline{color:#154fa8;font-weight:550}
+html:lang(en) .consent-line .inline{margin:0 .25em}
+.consent-line.missing{color:#aa221c;background:#fff0ef}.consent-line.missing input{outline:2px solid #ba3026;outline-offset:1px}
+#consentProblem{color:#ac281e;font-size:13px;padding:2px 0 4px}
+.notice-body h3{margin-top:15px}.notice-body p{font-size:14px;line-height:1.8}
+.privacy-tools{display:flex;flex-wrap:wrap;gap:16px;border-top:1px solid #e5e8ed;margin-top:12px;padding-top:6px}.privacy-tools button.link{font-size:13px;padding-inline:0;color:#566378}
+.privacy-tools [data-a=revoke].link{color:#9a3435}
+@media(max-width:720px){.login .auth form{padding:22px}.auth .consent-line label,.consent-line div,.auth .consent-line .inline{font-size:13px}}

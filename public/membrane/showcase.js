@@ -60,6 +60,8 @@
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   })[c]);
   const icons = {
+    grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+    list:'<path d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13"/>',
     arrow:'<path d="M3 12h17m-7-7 7 7-7 7"/>',
     back:'<path d="M21 12H4m7-7-7 7 7 7"/>',
     search:'<circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/>',
@@ -87,7 +89,7 @@
   }
 
   let cleanup;
-  window.showPortfolio = function({items=[], login, register, help}={}) {
+  window.showPortfolio = function({items=[], login, register, help,staffAccess,signed=false}={}) {
     cleanup?.abort();
     const controller = cleanup = new AbortController();
     const main = document.querySelector('main');
@@ -100,79 +102,81 @@
     const field = (obj,key) => String((en && obj?.[key+'En']) || obj?.[key] || '');
     const get = (obj,key) => html(field(obj,key));
     const team = obj => Array.isArray(obj?.team) ? obj.team : [];
-    const label = () => samples?t('模拟项目选集','Sample projects'):t('公开项目选集','Published projects');
-    const sampleText = () => t('项目、数据和团队均为虚构示例。','Projects, data and teams are fictional examples.');
-    const action = () => '<button class="pf-apply" data-pf="register">'+t('提交项目','Apply for validation')+svg('arrow')+'</button>';
-    const matches = () => {
+    let tag='',compact=false;
+    const tKey=item=>item.field||item.fieldEn||'膜材料';
+    function art(i){
+      return samples?'<span aria-hidden="true" class="plate shot'+i+'"></span>':print(i);
+    }
+    function filters(){
+      const keys=[...new Set(all.map(tKey))];
+      return [''].concat(keys).map((key,i)=>{
+        const label=key?get(all.find(x=>tKey(x)===key),'field'):t('全部','All');
+        return '<button type="button" aria-pressed="'+(key===tag)+'" data-pf="filter" data-tag="'+html(key)+'">'+label+'</button>'
+      }).join('');
+    }
+    const matches=()=>{
       const needle=query.trim().normalize('NFKC').toLowerCase();
-      return all.map((item,i)=>({item,i})).filter(({item}) => !needle ||
+      return all.map((item,i)=>({item,i})).filter(({item})=>(!tag||tKey(item)===tag)&&(!needle||
         [item.title,item.titleEn,item.field,item.fieldEn,item.summary,item.summaryEn,
-         ...team(item).flatMap(p=>[p.name,p.nameEn,p.role,p.roleEn])]
-          .join(' ').normalize('NFKC').toLowerCase().includes(needle));
+         ...team(item).flatMap(p=>[p.name,p.nameEn,p.role,p.roleEn])].join(' ').normalize('NFKC').toLowerCase().includes(needle)));
     };
-    function rows() {
-      const found=matches();
-      const box=main.querySelector('.pf-rows');
-      box.innerHTML = found.length ? found.map(({item,i})=>
-        '<li><button data-pf="open" data-i="'+i+'" class="pf-row">'+
-          print(i)+'<span class="pf-field">'+(get(item,'field')||t('膜材料','Membranes'))+'</span>'+
-          '<span class="pf-meta"><strong>'+get(item,'title')+'</strong><span>'+get(item,'summary')+'</span></span>'+
-          svg('arrow')+'</button></li>').join('') :
-          '<li class="pf-empty">'+t('没有找到相关项目。','No matching projects.')+
-          '<button data-pf="clear">'+t('查看全部','Show all')+'</button></li>';
-      main.querySelector('.pf-count').textContent=t('共 '+found.length+' 个',found.length+' '+(found.length===1?'project':'projects'));
+    const switcher=()=>'<div class="pf-view">'+['grid','list'].map((kind,i)=>'<button data-pf="'+kind+'" aria-label="'+(i?t('列表','List'):t('画廊','Gallery'))+'" aria-pressed="'+(compact===!!i)+'">'+svg(kind)+'</button>').join('')+'</div>';
+    function rows(){
+      const found=matches(),box=main.querySelector('.pf-rows');
+      box.classList.toggle('compact',compact);
+      box.innerHTML=found.length?found.map(({item,i})=>{
+        const members=team(item);
+        const byline=members.slice(0,3).map(q=>get(q,'name')).join(t('、',', '));
+        return '<li><button data-pf="open" data-i="'+i+'" class="pf-row"><span class="pf-visual">'+art(i)+'</span>'+
+         '<span class="pf-text"><span class="pf-type">'+get(item,'field')+'</span><span class="pf-cardTitle"><strong>'+get(item,'title')+'</strong>'+svg('arrow')+'</span>'+
+         '<span class="pf-deck">'+get(item,'summary')+'</span>'+
+         (byline?'<span class="pf-byline">'+svg('user')+byline+(members.length>3?t(' 等',' et al.'):'')+'</span>':'')+'</span></button></li>'
+      }).join(''):'<li class="pf-empty">'+t('没有找到相关项目。','No matching projects.')+'<button data-pf="clear">'+t('查看全部','Show all')+'</button></li>';
+      main.querySelector('.pf-count').textContent=String(found.length).padStart(2,'0')
+      main.querySelectorAll('[data-pf=filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tag===tag)));
+      main.querySelector('[data-pf=grid]').setAttribute('aria-pressed',String(!compact))
+      main.querySelector('[data-pf=list]').setAttribute('aria-pressed',String(compact))
     }
-    function index() {
-      return '<section class="pf-intro"><h1 tabindex="-1">'+
-        t('先进膜材概念验证','Advanced membrane validation')+'</h1><p>'+
-        t('面向科研与创业团队，<span>衔接样品测试、中试验证与应用转化。</span>',
-          'From laboratory samples to pilot trials and field applications, we work with researchers and founders to test new membrane materials.')+
-        '</p>'+action()+'</section>'+
-        '<section class="pf-index" aria-labelledby="pf-title"><div class="pf-tools"><div><h2 id="pf-title" tabindex="-1">'+label()+
-        '</h2><span class="pf-count" role="status"></span></div>'+
-        '<label class="pf-find">'+svg('search')+'<input type="search" maxlength="120" placeholder="'+t('搜索项目或团队','Search projects or teams')+
-        '" aria-label="'+t('搜索项目或团队','Search projects or teams')+'" value="'+html(query)+'"></label></div>'+
-        (samples?'<p class="pf-notice">'+sampleText()+'</p>':'')+'<ul class="pf-rows"></ul></section>';
+    function index(){
+      return '<section class="pf-intro"><div><h1 id="pf-title" tabindex="-1">'+t('验证项目','Projects')+'<sup class="pf-count" role="status"></sup></h1>'+
+      '<p>'+t('从实验室样品到中试，了解每个团队正在验证的问题。','Explore what teams are testing, from lab samples to pilot trials.')+'</p></div>'+
+      (samples?'<span class="pf-sample">'+t('模拟项目 · AI 示意图','Sample projects · AI imagery')+'</span>':'')+'</section>'+
+      '<section class="pf-index" aria-labelledby="pf-title"><div class="pf-tools"><div class="pf-tabs">'+filters()+'</div>'+
+      '<div class="pf-utilities"><label class="pf-find">'+svg('search')+'<input type="search" maxlength="120" placeholder="'+t('搜索项目或团队','Find projects or teams')+
+      '" aria-label="'+t('搜索项目或团队','Find projects or teams')+'" value="'+html(query)+'"></label>'+switcher()+'</div></div>'+
+      '<ul class="pf-rows"></ul></section>'
     }
-    function article(i) {
-      const obj = all[i];
-      const members = team(obj);
-      const found=matches(), pos=found.findIndex(x=>x.i===i), next=found[(pos+1)%found.length];
-      const intro = get(obj,'summary');
-      return '<article><div class="pf-intro pf-article-head"><h1 tabindex="-1">'+get(obj,'title')+'</h1>'+
-        '<p>'+[get(obj,'field'),samples?t('模拟项目','Sample project'):''].filter(Boolean).join(' · ')+'</p>'+
-        '</div><div class="pf-reading"><aside>'+print(i)+
-        '<button data-pf="index">'+svg('back')+t('返回选集','Back to projects')+'</button></aside>'+
-        '<section><h2>'+t('项目介绍','About the project')+'</h2><p>'+intro+'</p>'+
-        (samples?'<p>'+get(obj,'body')+'</p><small>'+sampleText()+'</small>':'')+
-        '</section><section class="pf-team"><h2>'+t('项目团队','Project team')+'</h2>'+
-        (members.length?'<dl>'+members.map(person=>'<div><dt>'+get(person,'name')+'</dt><dd>'+get(person,'role')+'</dd></div>').join('')+'</dl>':
-         '<p>'+t('团队未公开成员信息。','The team has not published its member list.')+'</p>')+
-        '</section></div><div class="pf-related"><button data-pf="index">'+svg('back')+t('返回选集','Back to projects')+'</button>'+
-        (next && next.i!==i?'<button data-pf="open" data-i="'+next.i+'"><span>'+t('下一篇','Next project')+
-         '</span>'+get(next.item,'title')+svg('arrow')+'</button>':'')+'</div></article>';
+    function article(i){
+      const obj=all[i],members=team(obj),found=matches(),pos=found.findIndex(x=>x.i===i),next=found[(pos+1)%found.length];
+      return '<article><button class="pf-back" data-pf="index">'+svg('back')+t('项目集','Projects')+'</button>'+
+      '<div class="pf-article"><div class="pf-aside"><div class="pf-visual">'+art(i)+'</div>'+
+      (samples?'<small>'+t('模拟项目 · AI 材料示意图','Sample project · AI material study')+'</small>':'')+'</div>'+
+      '<div class="pf-reading"><span class="pf-type">'+get(obj,'field')+'</span><h1 tabindex="-1">'+get(obj,'title')+'</h1>'+
+      '<p>'+get(obj,'summary')+'</p><section class="pf-team"><h2>'+t('项目团队','Project team')+'</h2>'+
+      (members.length?'<dl>'+members.map(p=>'<div><dt>'+get(p,'name')+'</dt><dd>'+get(p,'role')+'</dd></div>').join('')+'</dl>':'<p>'+t('团队未公开成员信息。','The team has not published its member list.')+'</p>')+'</section>'+
+      (samples?'<h2>'+t('验证记录','Trial notes')+'</h2><p>'+get(obj,'body')+'</p>':'')+'</div></div>'+
+      '<div class="pf-related"><button data-pf="index">'+svg('back')+t('返回选集','Back to projects')+'</button>'+
+      (next&&next.i!==i?'<button data-pf="open" data-i="'+next.i+'"><span>'+t('下一篇','Next project')+'</span>'+get(next.item,'title')+svg('arrow')+'</button>':'')+'</div></article>'
     }
-    function render() {
+    function render(){
       document.body.className='showcase';
-      document.documentElement.lang = en?'en':'zh-CN';
-      document.title = (selected===null?t('先进膜材概念验证','Advanced membrane validation'):field(all[selected],'title'))+' · '+t('膜研','MEMBRANE');
-      header.innerHTML='<nav class="pf-nav"><button data-pf="index">'+svg(selected===null?'book':'back')+
-        t('项目选集','Projects')+'</button><button class="pf-brand" data-pf="home" aria-label="'+t('膜研首页','Membrane home')+
-        '"><img src="/mark.svg" alt="" width="27" height="28"><span>膜研<small>MEMBRANE</small></span></button>'+
-        '<div><button data-pf="language" lang="'+t('en','zh-CN')+'" aria-label="'+t('Switch to English','切换至中文')+
-        '">'+t('EN','中文')+'</button><button data-pf="login" class="pf-signup">'+svg('user')+t('登录 / 注册','Sign in / Join')+'</button></div></nav>';
+      document.documentElement.lang=en?'en':'zh-CN';
+      document.title=(selected===null?t('先进膜材概念验证','Advanced membrane validation'):field(all[selected],'title'))+' · '+t('膜研','MEMBRANE');
+      header.innerHTML='<nav class="pf-nav"><button class="pf-brand" data-pf="home" aria-label="'+t('膜研首页','Membrane home')+'">'+
+        '<img width="33" height="33" alt="" src="/mark.svg"><span>'+t('膜研','Membrane')+'</span><em>'+t('先进膜材概念验证','Advanced materials validation')+'</em></button>'+
+        '<div><button data-pf="help" aria-label="'+t('申报助手','Ask us')+'">'+svg('help')+'<span>'+t('申报助手','Ask us')+'</span></button><button data-pf="language" aria-label="'+t('Switch to English','切换至中文')+'">'+t('EN','中文')+'</button>'+
+        '<button data-pf="login" class="pf-signup">'+(signed?t('返回工作台','My workspace'):t('项目方手机登录','Mobile sign-in'))+svg('arrow')+'</button></div></nav>';
       main.innerHTML='<div class="pf-sheet">'+(selected===null?index():article(selected))+
-        '<footer><span>'+t('膜研 · 先进膜材概念验证','MEMBRANE · Advanced membrane validation')+'</span>'+
-        '<button data-pf="register">'+t('项目申报','Apply')+svg('arrow')+'</button></footer>'+
-        '<button class="pf-help" data-pf="help">'+svg('help')+'<span>'+t('问助手','Ask us')+'</span>'+'</button></div>';
-      if(selected===null)rows();
+        '<footer><span>'+t('膜研项目 · 先进膜材概念验证','Membrane · Advanced materials validation')+'</span>'+
+        (signed?'':'<button data-pf="staff">'+t('中心人员与专家 · 已有账户登录','Staff & reviewers · Sign in')+'</button>')+'</footer></div>';
+      if(selected===null)rows()
     }
     function focus(selector, preventScroll=true) {
       document.querySelector(selector)?.focus({preventScroll});
     }
     function home() {
       selected=null;
-      query='';
+      query='';tag='';
       render();
       window.scrollTo(0,0);
       focus('.pf-sheet h1');
@@ -196,6 +200,9 @@
       switch(button.dataset.pf){
         case 'index': return back();
         case 'home': return home();
+        case 'filter':tag=button.dataset.tag;rows();return;
+        case 'list':case 'grid':compact=button.dataset.pf==='list';rows();return;
+        case 'staff':return staffAccess?.();
         case 'login': return login?.();
         case 'register': return register?.();
         case 'help': return help?.();
@@ -205,7 +212,7 @@
           render();
           return focus('header [data-pf="language"]');
         case 'clear':
-          query='';
+          query='';tag='';
           main.querySelector('.pf-find input').value='';
           rows();
           return focus('.pf-find input');

@@ -24,7 +24,7 @@ export function proxy(request: NextRequest) {
       route.pathname = "/api/membrane/" + pathname.slice(5);
       return NextResponse.rewrite(route);
     }
-    const assets = new Set(["/showcase.js","/showcase.css","/mark.svg","/library.js","/portal.js","/i18n.js","/portal.css","/jszip.min.js","/pdf.min.mjs","/pdf.worker.min.mjs","/tesseract.min.js","/worker.min.js","/tesseract-core-lstm.wasm.js","/eng.traineddata.gz","/chi_sim.traineddata.gz"]);
+    const assets = new Set(["/materials.webp","/showcase.js","/showcase.css","/mark.svg","/library.js","/portal.js","/i18n.js","/portal.css","/jszip.min.js","/pdf.min.mjs","/pdf.worker.min.mjs","/tesseract.min.js","/worker.min.js","/tesseract-core-lstm.wasm.js","/eng.traineddata.gz","/chi_sim.traineddata.gz"]);
     const url = request.nextUrl.clone();
     if (pathname === "/" || pathname === "/index.html") {
       url.pathname = "/membrane/workspace.html";

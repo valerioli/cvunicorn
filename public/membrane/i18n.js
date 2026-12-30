@@ -358,6 +358,26 @@ English · 英文版（选填）|English version (optional)
 项目方工作台|Applicant workspace
 中心工作台|Center workspace
 技术评审|Technical review
+我已阅读并同意|I have read and accept the
+《隐私说明》|Privacy notice
+，用于手机号验证与项目服务。|for phone verification and project services.
+我单独同意使用境外服务转接。|I separately agree to overseas processing.
+查看详情|Details
+请先勾选隐私说明，再获取或验证短信。|Accept the privacy notice to request or verify a code.
+使用官网前，请单独同意境外转接。|Separate consent to overseas processing is required.
+隐私申请|Privacy requests
+隐私说明|Privacy notice
+联系项目组|Contact the team
+提交隐私申请|Request assistance
+回复申请|Send reply
+回复|Reply
+暂无申请|No requests
+申请查阅、更正或删除体验资料。中心收到后会在此回复。|Request access, corrections or erasure. Your reply will appear here.
+已提交，请在此查看回复。|Request received. Check here for a reply.
+撤回同意并删除|Withdraw and erase
+撤回后将删除本人的手机账号、体验项目和附件，并立即退出。确认删除？|Erase your mobile account, trial projects and attachments and sign out immediately?
+请先阅读并同意隐私说明|Please review and accept the privacy notice.
+已有账户登录 · 中心人员与专家|Existing account · Staff and reviewers
 在本机保持登录 7 天|Stay signed in for 7 days on this computer
 手机号登录 / 注册|Sign in or join
 项目方手机登录|Sign in with a phone

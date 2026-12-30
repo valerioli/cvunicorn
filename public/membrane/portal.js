@@ -49,10 +49,61 @@ function popup(title,html){if(dialog.open)dialog.close();dialog.innerHTML=`<div 
 function clearFiles(){if(temporaryURL)URL.revokeObjectURL(temporaryURL);temporaryURL=null}
 dialog.onclose=clearFiles;
 function language(){return button('language',I18n.en()?'中文':'EN','locale')}
+const noticeVersion='trial-2026-12-v1';
+function consentPanel(){
+ return `<div class="consent-group">
+ <div class="consent-line"><input id="useData" type="checkbox" aria-describedby="consentProblem"><div><label for="useData">我已阅读并同意</label>${button('privacy','《隐私说明》','inline')}<label for="useData">，用于手机号验证与项目服务。</label></div></div>
+ ${publicTrial?'<div class="consent-line"><input id="sendAbroad" type="checkbox" aria-describedby="consentProblem"><div><label for="sendAbroad">我单独同意使用境外服务转接。</label>'+button('transfer','查看详情','inline')+'</div></div>':''}
+ <div id="consentProblem" role="alert" hidden></div></div>`
+}
+function agreed(){
+ const group=$('.consent-group');if(!group)return false;
+ const unchecked=$$('input',group).filter(el=>!el.checked);
+ const msg=$('#consentProblem');msg.hidden=!unchecked.length;
+ if(!unchecked.length)return true;
+ msg.textContent=unchecked[0].id==='useData'?'请先勾选隐私说明，再获取或验证短信。':'使用官网前，请单独同意境外转接。';
+ unchecked[0].focus({preventScroll:true});group.scrollIntoView({block:'nearest'});
+ for(const el of unchecked){
+  el.setAttribute('aria-invalid','true');const row=el.closest('.consent-line');
+  row.classList.add('missing');clearTimeout(row._flash);
+  row._flash=setTimeout(()=>row.classList.remove('missing'),1100);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)row.animate([0,-5,4,-3,2,0].map(n=>({transform:'translateX('+n+'px)'})),{duration:310,easing:'ease-out'})
+ }
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(32);
+ return false
+}
+function approval(){
+ return {consent:$('#useData')?.checked?noticeVersion:'',transfer:!!$('#sendAbroad')?.checked}
+}
+function showPrivacy(abroad){
+ const t=(cn,en)=>I18n.en()?en:cn;
+ const pairs=abroad?[
+ [t('谁负责转接','Who provides the relay'),t('官网通过 Vercel Inc. 在境外转接请求，可能经过中国香港、美国等地。可向 privacy@vercel.com 咨询，并说明使用的域名和时间。','Vercel Inc. processes site requests outside mainland China, potentially in Hong Kong and the US. To exercise your rights, contact privacy@vercel.com with the domain and time.')],
+ [t('转接哪些信息','Data in transit'),t('提供页面时会处理 IP 地址与浏览器信息。登录及办理项目时还会转接手机号、验证码、会话标识、填写内容、上传的文件及对话。网站通过 HTTPS 接收请求，转接缓存中的业务内容经加密，设置约 35 秒的有效期。服务商可能另行保留访问与安全日志。','Page delivery uses your IP and browser details. The service also handles your phone number, verification code, session identifier, form content, uploads and messages over HTTPS. Encrypted relay messages expire after about 35 seconds. Provider access and security logs may persist separately.')],
+ [t('其他选择','Alternatives'),t('不勾选仍可浏览项目集。可在中心电脑直接打开本机版，使用本机短信入口办理。','You can still browse the public portfolio, or use the local portal on the center computer.')]]
+ :[
+ [t('膜研项目 · 比赛体验','Membrane project · Trial'),t('仅供本人使用手机号验证身份。请用模拟项目体验，不上传真实商业秘密、证件、征信材料或他人信息。','Verify with your own mobile number. Use sample materials. Do not upload real trade secrets, identity documents, credit reports or other people’s information.')],
+ [t('登录与项目服务','Access and project services'),t('手机号交由阿里云号码认证服务发送和校验一次性验证码，有效期 5 分钟。中心用手机号的不可直接还原标识识别账号。为防滥用，限流记录采用摘要。首次验证通过自动创建项目方账号。','Alibaba Cloud verifies your mobile number with a one-time code valid for five minutes. The center stores a keyed identifier for account lookup and digests for rate limiting. First verification creates your applicant account.')],
+ [t('使用范围','Visibility'),t('称呼、团队和职务均可选，用于预填申报。项目提交后中心人员和获派专家按权限处理相关资料。对外展示需另行确认。登录使用必要的会话 Cookie，语言偏好保存在浏览器。','Your optional profile prefills applications. Center staff and assigned reviewers can see submitted materials within their remit. Publication requires separate approval. A session cookie maintains sign-in. Language is stored in your browser.')],
+ [t('保留和删除','Retention and erasure'),t('体验数据保存在中心电脑。手机账号连续 30 天未登录后，服务下次运行时清理账号及对应体验项目。可在「我的资料」查看、更正、撤回并删除。下载副本、独立备份和服务商留存记录需另行处理。','Trial records are stored on the center computer. After 30 days without phone sign-in the service deletes that account and its projects on its next run. Use My profile to review, correct or erase them. Downloaded copies, separate backups and provider records require separate handling.')],
+ [t('联系膜研项目','Contact'),t('登录后在「我的资料」中点「联系项目组」，也可通过项目内「联系中心」提出查阅、更正或删除申请。不接受授权仍可查看公开项目。','Use Contact the team in My profile or Contact the center within a project to request access, correction or deletion. Public projects are available without consent.')]];
+ popup(t(abroad?'境外转接说明':'隐私说明',abroad?'Overseas transfer':'Privacy notice'),'<div class="notice-body" data-no-i18n>'+pairs.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'<small>2026.12 · v1</small></div>'+button('close',t('返回','Back'),'primary full'))
+}
+
+async function contactPrivacy(){
+ let r=await api('auth/support');
+ if(staff()){
+ const list=r.items.map(x=>'<form class="support-form" data-id="'+h(x.uid)+'"><h3>'+h(x.name)+' · '+stamp(x.sent)+'</h3>'+field('回复','reply',x.response||'','area','required maxlength="500"')+'<button class="primary">回复申请</button></form>').join('');
+ popup('隐私申请',list||'<p>暂无申请</p>');return
+ }
+ popup('联系项目组','<p>申请查阅、更正或删除体验资料。中心收到后会在此回复。</p>'+
+ (r.item?'<div class="notice">'+h(r.item.response||'已提交，请在此查看回复。')+'</div>':'')+
+ (!r.item||r.item.response?button('privacyApply','提交隐私申请','primary'):''))
+}
 function login(mode='phone'){
  if(!['internal','staff','setup','experience'].includes(mode))mode='phone';
  const first=mode==='setup',phone=mode==='phone',invited=mode==='internal',demo=mode==='experience'&&conf.experience;
- const title=phone?'手机号登录 / 注册':first?'设置中心管理员':invited?'接受内部邀请':demo?'体验账号登录':'内部登录',sms=conf.smsEnabled;
+ const title=phone?'项目方手机登录':first?'设置中心管理员':invited?'接受内部邀请':demo?'体验账号登录':'内部登录',sms=conf.smsEnabled;
  page='login';
  document.body.className='login';header.innerHTML=brand+'<div class="account">'+(!first?button('showcase','项目集','link'):'')+language()+'</div>';
  main.innerHTML=`<section class="welcome"><div><div class="eyebrow">概念验证中心</div><h1>从第一份材料<br>到中试与转化</h1><p>申报项目，跟进验证节点，查阅技术与市场报告。</p></div>
@@ -70,9 +121,9 @@ function login(mode='phone'){
  ${field('账号','account','','text','required autocomplete="username" maxlength="32" placeholder="'+(invited||first?'字母开头，4 至 32 位':'输入登录账号')+'"')}
  ${field('密码','password','','password','required minlength="10" maxlength="128" autocomplete="'+(invited||first?'new-password':'current-password')+'" placeholder="至少 10 位"')}`}
  ${demo&&!publicTrial?'<label class="tick"><input type="checkbox" name="rememberDemo">在本机保持登录 7 天</label>':''}
- <p class="danger" role="alert" hidden></p><button class="primary full" ${conf.offline||phone&&!sms?'disabled':''}>${phone?'进入我的项目':first||invited?title:'登录'}${ico('arrow')}</button>
+ ${phone?consentPanel():''}<p class="danger" role="alert" hidden></p><button class="primary full"  ${conf.offline||phone&&!sms?'disabled':''}>${phone?'进入我的项目':first||invited?title:'登录'}${ico('arrow')}</button>
  ${phone&&conf.experience?'<small class="trial">请用本人手机号收码。项目和材料仅限模拟。</small>':''}
- ${first?'':phone?button('staff','中心人员与专家入口','minor full'):invited?button('staff','返回内部登录','link full'):(demo?'':button('internal','接受内部邀请','link full'))+button('login','项目方手机登录','minor full')}</form></section>`
+ ${first?'':phone?button('staff','已有账户登录 · 中心人员与专家','minor full'):invited?button('staff','返回内部登录','link full'):(demo?'':button('internal','接受内部邀请','link full'))+button('login','项目方手机登录','minor full')}</form></section>`
 }
 function basicForm(){
  const f=u.profile||{};
@@ -80,7 +131,7 @@ function basicForm(){
  <div class="person-grid">${field('如何称呼你','name',f.name||'','text','autocomplete="name" maxlength="40"')}
  ${field('团队或机构','org',f.org||'','text','autocomplete="organization" maxlength="200"')}
  ${field('职务或项目分工','job',f.job||'','text','autocomplete="organization-title" maxlength="100"')}</div>
- <div class="danger" role="alert" hidden></div><div class="row tools"><button class="primary">保存资料</button>${button('skip','稍后再填','link')}</div></form>`
+ <div class="danger" role="alert" hidden></div><div class="row tools"><button class="primary">保存资料</button>${button('skip','稍后再填','link')}</div><div class="privacy-tools">${button('privacy','隐私说明','link')}${button('support','联系项目组','link')}${button('revoke','撤回同意并删除','link')}</div></form>`
 }
 function basics(){
  if(!owner()||!u.profile)return;
@@ -98,7 +149,7 @@ function requestProfile(){
  try{return !sessionStorage.getItem('skipped-'+u.id)}catch{return true}
 }
 function shell(){
- document.body.className='';if(!$('#assistant'))document.body.insertAdjacentHTML('beforeend',button('helper',ico('ask')+' 项目助手','floating','id="assistant" aria-label="项目助手" title="项目助手"'));header.innerHTML=brand+`<nav>${button('home',owner()?'我的项目':staff()?'五阶段看板':'待我复核',page==='brief'?'':'selected')}${owner()&&u.profile?button('basics','我的资料'):''}${staff()&&!conf.experience?button('brief','内部知识库',page==='brief'?'selected':''):''}${staff()&&conf.local?button('packet','比赛资料',page==='packet'?'selected':''):''}</nav><div class="account">${conf.experience?'<small class="sim">模拟数据</small>':''}${language()}<span>${h(u.name)} <small>${roles[u.role]}</small></span>${button('logout',ico('exit'),'bare','aria-label="退出登录" title="退出登录"')}</div>`
+ document.body.className='';if(!$('#assistant'))document.body.insertAdjacentHTML('beforeend',button('helper',ico('ask')+' 项目助手','floating','id="assistant" aria-label="项目助手" title="项目助手"'));header.innerHTML='<button type="button" class="brand public-link" data-a="publicHome" title="项目集">'+brand.slice(19,-6)+'</button>'+`<nav>${button('home',owner()?'我的项目':staff()?'五阶段看板':'待我复核',page==='brief'?'':'selected')}${owner()&&u.profile?button('basics','我的资料'):''}${staff()&&!conf.experience?button('brief','内部知识库',page==='brief'?'selected':''):''}${staff()&&conf.local?button('packet','比赛资料',page==='packet'?'selected':''):''}</nav><div class="account">${conf.experience?'<small class="sim">模拟数据</small>':''}${language()}<span>${h(u.name)} <small>${roles[u.role]}</small></span>${button('logout',ico('exit'),'bare','aria-label="退出登录" title="退出登录"')}</div>`
 }
 function next(x){return ({draft:'补齐申报信息并提交',returned:x.request||'按退补意见补充材料',submitted:x.next||(owner()?'等待中心初筛':'安排初筛复核'),completed:'验证服务已办结',stopped:'验证服务已终止',active:x.next||x.node||(owner()?'等待中心安排下一节点':'安排下一节点')})[x.status]}
 function progress(x){
@@ -124,7 +175,7 @@ const byTask=(a,b)=>Number(task(b))-Number(task(a))||Number(b.status==='returned
 async function home(){
  let r=await api('projects/list'); all=r.projects;experts=r.experts||[];changeKey=marker(all);
  page='home';p=null;view++;dirty=false;sources=[];files=[];turns=[];permits=[];loaded='';shell();
- main.innerHTML=`<section class="${owner()?'wrap':'wide'}"><div class="title row"><h1>${owner()?'我的项目':staff()?'验证服务看板':reviewer()[0]}</h1><div class="tools">${staff()?button('invite','邀请专家'):''}${owner()?button('create',ico('add')+'申报项目','primary'):button('home',ico('refresh'),'','aria-label="刷新" title="刷新"')}</div></div>
+ main.innerHTML=`<section class="${owner()?'wrap':'wide'}"><div class="title row"><h1>${owner()?'我的项目':staff()?'验证服务看板':reviewer()[0]}</h1><div class="tools">${staff()?button('support','隐私申请','link')+button('invite','邀请专家'):''}${owner()?button('create',ico('add')+'申报项目','primary'):button('home',ico('refresh'),'','aria-label="刷新" title="刷新"')}</div></div>
  ${u.role==='expert'?'<p class="review-intro">'+reviewer()[1]+'</p>':''}
  <div id="basics">${requestProfile()?basicForm():''}</div><div class="row filters"><label class="search">${ico('search')}<input id="find" type="search" aria-label="搜索项目" placeholder="项目、机构或成员" value="${h(search)}"></label><select aria-label="筛选项目" id="topic">${opts({all:'全部项目',todo:'待处理',late:'已逾期',returned:'待补件',finished:'已结束'},topic)}</select><span id="total"></span></div>
  <div id="queue"></div><div id="list"></div></section>`;renderList()
@@ -378,8 +429,16 @@ function arrange(advance){
 function safeLeave(){return !dirty||I18n.confirm('有尚未保存的内容。确认放弃这些修改？')}
 async function run(a,b){
  const id=b.dataset.id;
+ if(a==='privacy'||a==='transfer')return showPrivacy(a==='transfer');
+ if(a==='support')return contactPrivacy();
+ if(a==='privacyApply'){await api('auth/support',{request:true});return contactPrivacy()}
+ if(a==='revoke'){
+  if(!I18n.confirm('撤回后将删除本人的手机账号、体验项目和附件，并立即退出。确认删除？'))return;
+  await api('auth/withdraw',{confirm:true});reset();return
+ }
  if(a==='basics')return basics();
  if(a==='skip')return hideBasics();
+ if(a==='publicHome'&&safeLeave())return showcase();
  if(a==='filter'){topic=id;$('#topic').value=id;return renderList()}
  if(a==='reconnect'){location.hash=$('#auth').dataset.mode;location.reload();return}
  if(a==='language')return I18n.toggle();
@@ -391,9 +450,10 @@ async function run(a,b){
  if(page==='login'){
   let mode=$('#auth').dataset.mode;
   if(a==='send'){
+  if(!agreed())return;
   let input=$('#auth input[name=phone]');input.value=input.value.trim().replace(/^[+]86 ?/,'');
   if(!input.reportValidity())return;
-  let phone=input.value;let r=await api('auth/send',{phone,purpose:'login'});let n=r.retryAfter||60;b.dataset.hold='1';b.disabled=true;say('请查看手机验证码');let countdown=setInterval(()=>{b.textContent=--n+' 秒后重发';if(n<=0){clearInterval(countdown);delete b.dataset.hold;b.disabled=false;b.textContent='获取验证码'}},1000);return}
+  let phone=input.value;let r=await api('auth/send',{phone,purpose:'login',...approval()});let n=r.retryAfter||60;b.dataset.hold='1';b.disabled=true;say('请查看手机验证码');let countdown=setInterval(()=>{b.textContent=--n+' 秒后重发';if(n<=0){clearInterval(countdown);delete b.dataset.hold;b.disabled=false;b.textContent='获取验证码'}},1000);return}
   if(a==='showcase')return showcase();
   return login(a)
  }
@@ -440,12 +500,14 @@ async function run(a,b){
 }
 async function submit(f){
  let data=formData(f);
+ if(f.matches('.support-form')){await api('auth/support',{uid:f.dataset.id,reply:data.reply});dialog.close();say('已保存');return}
  if(f.id==='personal'){
   const r=await api('auth/profile',data);u=r.user;hideBasics();shell();say('已保存');return
  }
  if(f.id==='auth'){
  let mode=f.dataset.mode,op=mode==='setup'?'setup':mode==='phone'?'auth/phone':'auth/login';
  if(mode==='experience'){data.experienceAccess=true;data.rememberDemo=data.rememberDemo==='on'}
+ if(mode==='phone'){if(!agreed())return; Object.assign(data,approval())}
  if(mode==='setup')data.key=setup;
  if(data.invite){op='accept'}
  let r=await api(op,data);u=r.user;identitySync?.postMessage('changed');turns=[];sources=[];shell();return home()
@@ -482,6 +544,9 @@ async function withBusy(b,fn){
  try{await fn()}catch(ex){error(ex)}finally{busy--;if(btn&&!btn.dataset.hold)btn.disabled=false}
 }
 document.addEventListener('click',e=>{let b=e.target.closest('[data-a]');if(b){e.preventDefault();withBusy(b,()=>run(b.dataset.a,b))}});
+document.addEventListener('click',e=>{
+ if(e.target.closest('#auth[data-mode=phone] .primary')&&!agreed())e.preventDefault()
+},true);
 document.addEventListener('submit',e=>{e.preventDefault();withBusy(e.target,()=>submit(e.target))});
 document.addEventListener('input',e=>{
  if(e.target.id==='qDocs')packetRows();
@@ -490,6 +555,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  let el=e.target;
+ if(el.closest('.consent-group')){
+   el.removeAttribute('aria-invalid');el.closest('.consent-line').classList.remove('missing');$('#consentProblem').hidden=true
+ }
  if(el.id==='pages')readSource(el.dataset.id,Number(el.value)).catch(error);
  if(el.id==='topic'){topic=el.value;renderList()}
  if(el.id==='upload'&&!busy)upload(el).catch(error);
@@ -497,8 +565,8 @@ document.addEventListener('change',e=>{
 });
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 async function showcase(){
- page='public';p=null;u=null;tab='';turns=[];sources=[];
- const r=await api('portfolio/list');window.showPortfolio({items:r.items,login:()=>login(),register:()=>login(),help:()=>helper().catch(error)})
+ page='public';p=null;tab='';turns=[];sources=[];dirty=false;view++;$('#assistant')?.remove();
+ const r=await api('portfolio/list');window.showPortfolio({items:r.items,signed:!!u,login:()=>u?home().catch(error):login(),register:()=>login(),staffAccess:()=>login('staff'),help:()=>helper().catch(error)})
 }
 async function contest(){
  if(!staff()||!conf.local)return;
@@ -520,7 +588,7 @@ function packetRows(c){
 window.addEventListener('focus',()=>{if(u&&!busy&&!invalidated&&!publicTrial)api('auth/me').catch(()=>{})});
 async function begin(){
  conf=await api('auth/me');u=conf.user;
- if(u)return home();
+ if(u)return location.hash==='#portfolio'?showcase():home();
  if(setup)return login('setup');
  if(location.hash==='#login-en'||location.hash==='#register-en'){
   if(!I18n.en())I18n.toggle();history.replaceState(null,'','/'+location.hash.replace('-en',''))
@@ -529,7 +597,7 @@ async function begin(){
  return showcase()
 }
 setInterval(async()=>{
- if(!u||document.hidden||busy||invalidated||dialog.open)return;
+ if(!u||document.hidden||busy||invalidated||dialog.open||page==='public')return;
  let n=view;
  try{
  let r=await api('projects/list');if(view!==n||busy)return;
