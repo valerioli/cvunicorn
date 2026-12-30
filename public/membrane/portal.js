@@ -49,11 +49,10 @@ function popup(title,html){if(dialog.open)dialog.close();dialog.innerHTML=`<div 
 function clearFiles(){if(temporaryURL)URL.revokeObjectURL(temporaryURL);temporaryURL=null}
 dialog.onclose=clearFiles;
 function language(){return button('language',I18n.en()?'中文':'EN','locale')}
-const noticeVersion='trial-2026-12-v1';
+const noticeVersion='trial-2026-12-v2';
 function consentPanel(){
  return `<div class="consent-group">
- <div class="consent-line"><input id="useData" type="checkbox" aria-describedby="consentProblem"><div><label for="useData">我已阅读并同意</label>${button('privacy','《隐私说明》','inline')}<label for="useData">，用于手机号验证与项目服务。</label></div></div>
- ${publicTrial?'<div class="consent-line"><input id="sendAbroad" type="checkbox" aria-describedby="consentProblem"><div><label for="sendAbroad">我单独同意使用境外服务转接。</label>'+button('transfer','查看详情','inline')+'</div></div>':''}
+ <div class="consent-line"><input id="useData" type="checkbox" aria-labelledby="policyRead policyLink" aria-describedby="consentProblem"><div><label for="useData" id="policyRead">我已阅读并同意</label>${button('privacy','《隐私政策》','inline','id="policyLink"')}</div></div>
  <div id="consentProblem" role="alert" hidden></div></div>`
 }
 function agreed(){
@@ -61,7 +60,7 @@ function agreed(){
  const unchecked=$$('input',group).filter(el=>!el.checked);
  const msg=$('#consentProblem');msg.hidden=!unchecked.length;
  if(!unchecked.length)return true;
- msg.textContent=unchecked[0].id==='useData'?'请先勾选隐私说明，再获取或验证短信。':'使用官网前，请单独同意境外转接。';
+ msg.textContent=I18n.en()?'Please accept the privacy policy first.':'请先勾选同意《隐私政策》。';
  unchecked[0].focus({preventScroll:true});group.scrollIntoView({block:'nearest'});
  for(const el of unchecked){
   el.setAttribute('aria-invalid','true');const row=el.closest('.consent-line');
@@ -73,21 +72,18 @@ function agreed(){
  return false
 }
 function approval(){
- return {consent:$('#useData')?.checked?noticeVersion:'',transfer:!!$('#sendAbroad')?.checked}
+ return {consent:$('#useData')?.checked?noticeVersion:''}
 }
-function showPrivacy(abroad){
+function showPrivacy(){
  const t=(cn,en)=>I18n.en()?en:cn;
- const pairs=abroad?[
- [t('谁负责转接','Who provides the relay'),t('官网通过 Vercel Inc. 在境外转接请求，可能经过中国香港、美国等地。可向 privacy@vercel.com 咨询，并说明使用的域名和时间。','Vercel Inc. processes site requests outside mainland China, potentially in Hong Kong and the US. To exercise your rights, contact privacy@vercel.com with the domain and time.')],
- [t('转接哪些信息','Data in transit'),t('提供页面时会处理 IP 地址与浏览器信息。登录及办理项目时还会转接手机号、验证码、会话标识、填写内容、上传的文件及对话。网站通过 HTTPS 接收请求，转接缓存中的业务内容经加密，设置约 35 秒的有效期。服务商可能另行保留访问与安全日志。','Page delivery uses your IP and browser details. The service also handles your phone number, verification code, session identifier, form content, uploads and messages over HTTPS. Encrypted relay messages expire after about 35 seconds. Provider access and security logs may persist separately.')],
- [t('其他选择','Alternatives'),t('不勾选仍可浏览项目集。可在中心电脑直接打开本机版，使用本机短信入口办理。','You can still browse the public portfolio, or use the local portal on the center computer.')]]
- :[
- [t('膜研项目 · 比赛体验','Membrane project · Trial'),t('仅供本人使用手机号验证身份。请用模拟项目体验，不上传真实商业秘密、证件、征信材料或他人信息。','Verify with your own mobile number. Use sample materials. Do not upload real trade secrets, identity documents, credit reports or other people’s information.')],
- [t('登录与项目服务','Access and project services'),t('手机号交由阿里云号码认证服务发送和校验一次性验证码，有效期 5 分钟。中心用手机号的不可直接还原标识识别账号。为防滥用，限流记录采用摘要。首次验证通过自动创建项目方账号。','Alibaba Cloud verifies your mobile number with a one-time code valid for five minutes. The center stores a keyed identifier for account lookup and digests for rate limiting. First verification creates your applicant account.')],
- [t('使用范围','Visibility'),t('称呼、团队和职务均可选，用于预填申报。项目提交后中心人员和获派专家按权限处理相关资料。对外展示需另行确认。登录使用必要的会话 Cookie，语言偏好保存在浏览器。','Your optional profile prefills applications. Center staff and assigned reviewers can see submitted materials within their remit. Publication requires separate approval. A session cookie maintains sign-in. Language is stored in your browser.')],
- [t('保留和删除','Retention and erasure'),t('体验数据保存在中心电脑。手机账号连续 30 天未登录后，服务下次运行时清理账号及对应体验项目。可在「我的资料」查看、更正、撤回并删除。下载副本、独立备份和服务商留存记录需另行处理。','Trial records are stored on the center computer. After 30 days without phone sign-in the service deletes that account and its projects on its next run. Use My profile to review, correct or erase them. Downloaded copies, separate backups and provider records require separate handling.')],
- [t('联系膜研项目','Contact'),t('登录后在「我的资料」中点「联系项目组」，也可通过项目内「联系中心」提出查阅、更正或删除申请。不接受授权仍可查看公开项目。','Use Contact the team in My profile or Contact the center within a project to request access, correction or deletion. Public projects are available without consent.')]];
- popup(t(abroad?'境外转接说明':'隐私说明',abroad?'Overseas transfer':'Privacy notice'),'<div class="notice-body" data-no-i18n>'+pairs.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'<small>2026.12 · v1</small></div>'+button('close',t('返回','Back'),'primary full'))
+ const pairs=[
+ [t('膜研项目','Membrane Project'),t('无需登录即可浏览公开项目。使用手机号登录、申报项目或联系中心时，我们按以下方式处理你的信息。','Public projects are open to everyone. This policy describes how we handle information when you sign in, apply or contact the center.')],
+ [t('帐号与登录','Your account'),t('阿里云号码认证服务使用手机号发送和校验验证码，验证码 5 分钟内有效。首次验证成功后自动注册。我们保存手机号的不可直接还原标识，用于识别帐号和限制重复请求。','Alibaba Cloud sends and verifies a code valid for five minutes. The first successful verification creates your account. We use a keyed identifier for account lookup and request limits.')],
+ [t('项目与资料','Project information'),t('称呼、团队和职务均可选填，用于预填申报资料。提交的内容、文件及项目内消息由中心人员和获派专家按权限处理。公开展示前会另行确认。体验期间请使用模拟项目，不要上传证件、征信材料、他人信息或商业秘密。','Your optional name, team and role prefill applications. Authorized staff and assigned reviewers process submissions, files and project messages. Public display requires separate approval. Use sample projects only. Do not upload identity documents, credit reports, other people’s information or trade secrets.')],
+ [t('网站服务','Website services'),t('登录状态使用必要的 Cookie，语言偏好保存在浏览器。','We use a session cookie to keep you signed in. Language preferences stay in your browser.')+(publicTrial?t('网站由 Vercel Inc. 提供托管。其节点可能在中国香港、美国等地处理 IP 地址、浏览器信息及通过 HTTPS 提交的手机号、验证码、会话信息与项目内容。加密请求缓存约 35 秒，访问和安全日志可能另行留存。可向 privacy@vercel.com 咨询或申请行使相关权利。',' Vercel Inc. hosts the site. Its infrastructure may process your IP, browser details, phone number, code, session and project content in Hong Kong, the US or other locations. Requests use HTTPS. Encrypted relay entries expire after about 35 seconds. Access and security logs may persist. Contact privacy@vercel.com for privacy requests.'):'')],
+ [t('保留与删除','Retention and deletion'),t('体验资料保存在中心电脑。手机帐号连续 30 天未登录，服务下次运行时会清理帐号和关联体验项目。已下载的副本、备份和服务商日志需另行处理。','The center stores trial records on its computer. After 30 days without a mobile sign-in, the service removes the account and related projects when it next runs. Downloaded copies, backups and provider logs are managed separately.')],
+ [t('你的权利与联系方式','Your rights and contact options'),t('登录后，在「我的资料」可查看、更正信息或撤回同意并删除帐号。其他查阅、更正或删除申请请点「联系项目组」。','In My profile, you can review and edit information, withdraw consent and delete your account. For other access, correction or deletion requests, select Contact the team.')]];
+ popup(t('隐私政策','Privacy policy'),'<div class="notice-body" data-no-i18n>'+pairs.map(([title,body])=>'<h3>'+title+'</h3><p>'+body+'</p>').join('')+'<small>2026.12 · v2</small></div>'+button('close',t('返回','Back'),'primary full'))
 }
 
 async function contactPrivacy(){
@@ -131,7 +127,7 @@ function basicForm(){
  <div class="person-grid">${field('如何称呼你','name',f.name||'','text','autocomplete="name" maxlength="40"')}
  ${field('团队或机构','org',f.org||'','text','autocomplete="organization" maxlength="200"')}
  ${field('职务或项目分工','job',f.job||'','text','autocomplete="organization-title" maxlength="100"')}</div>
- <div class="danger" role="alert" hidden></div><div class="row tools"><button class="primary">保存资料</button>${button('skip','稍后再填','link')}</div><div class="privacy-tools">${button('privacy','隐私说明','link')}${button('support','联系项目组','link')}${button('revoke','撤回同意并删除','link')}</div></form>`
+ <div class="danger" role="alert" hidden></div><div class="row tools"><button class="primary">保存资料</button>${button('skip','稍后再填','link')}</div><div class="privacy-tools">${button('privacy','隐私政策','link')}${button('support','联系项目组','link')}${button('revoke','撤回同意并删除','link')}</div></form>`
 }
 function basics(){
  if(!owner()||!u.profile)return;
@@ -429,7 +425,7 @@ function arrange(advance){
 function safeLeave(){return !dirty||I18n.confirm('有尚未保存的内容。确认放弃这些修改？')}
 async function run(a,b){
  const id=b.dataset.id;
- if(a==='privacy'||a==='transfer')return showPrivacy(a==='transfer');
+ if(a==='privacy')return showPrivacy();
  if(a==='support')return contactPrivacy();
  if(a==='privacyApply'){await api('auth/support',{request:true});return contactPrivacy()}
  if(a==='revoke'){

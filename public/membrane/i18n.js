@@ -29,6 +29,7 @@
 请用本人手机号收码。项目和材料仅限模拟。|Use your own mobile number and sample projects only.
 阿里云发送验证码，5 分钟有效，请勿转发。|The code from Alibaba Cloud expires in 5 minutes. Keep it private.
 短信服务未确认受理，请稍后再试|Delivery not confirmed. Please try again later.
+短信服务授权异常，请联系项目组|SMS authorization failed. Please contact the project team.
 短信核验暂不可用，请稍后重新获取验证码|Verification is unavailable. Request a new code later.
 验证码|Verification code
 获取验证码|Send code
@@ -360,14 +361,11 @@ English · 英文版（选填）|English version (optional)
 中心工作台|Center workspace
 技术评审|Technical review
 我已阅读并同意|I have read and accept the
-《隐私说明》|Privacy notice
-，用于手机号验证与项目服务。|for phone verification and project services.
-我单独同意使用境外服务转接。|I separately agree to overseas processing.
+《隐私政策》|Privacy policy
 查看详情|Details
-请先勾选隐私说明，再获取或验证短信。|Accept the privacy notice to request or verify a code.
-使用官网前，请单独同意境外转接。|Separate consent to overseas processing is required.
+请先勾选同意《隐私政策》。|Please accept the privacy policy first.
 隐私申请|Privacy requests
-隐私说明|Privacy notice
+隐私政策|Privacy policy
 联系项目组|Contact the team
 提交隐私申请|Request assistance
 回复申请|Send reply
@@ -377,7 +375,8 @@ English · 英文版（选填）|English version (optional)
 已提交，请在此查看回复。|Request received. Check here for a reply.
 撤回同意并删除|Withdraw and erase
 撤回后将删除本人的手机账号、体验项目和附件，并立即退出。确认删除？|Erase your mobile account, trial projects and attachments and sign out immediately?
-请先阅读并同意隐私说明|Please review and accept the privacy notice.
+请先阅读并同意隐私政策|Please review and accept the privacy policy.
+隐私政策已更新，请刷新页面后重新勾选|Please refresh the page to review the updated privacy policy.
 已有帐号|Existing account
 在本机保持登录 7 天|Stay signed in for 7 days on this computer
 手机号登录 / 注册|Sign in or join
