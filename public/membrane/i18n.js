@@ -25,7 +25,11 @@
 中心还未开通短信，暂时请用账号密码。|SMS is unavailable. Sign in with your username and password.
 姓名|Name
 手机号|Mobile number
-中国大陆手机号|Mainland China mobile number
+中国大陆手机号|11-digit number
+请用本人手机号收码。项目和材料仅限模拟。|Use your own mobile number and sample projects only.
+阿里云发送验证码，5 分钟有效，请勿转发。|The code from Alibaba Cloud expires in 5 minutes. Keep it private.
+短信服务未确认受理，请稍后再试|Delivery not confirmed. Please try again later.
+短信核验暂不可用，请稍后重新获取验证码|Verification is unavailable. Request a new code later.
 验证码|Verification code
 获取验证码|Send code
 账号|Username
