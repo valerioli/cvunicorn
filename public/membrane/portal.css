@@ -44,3 +44,7 @@ html:lang(en) .board .coltitle h3{font-size:15px}
  #assistant svg.i{width:22px;height:22px}
  .account .sim{display:none}
 }
+
+.phone-no{position:relative}.phone-no input{padding-left:68px}
+.phone-no>span{position:absolute;bottom:11px;left:16px;border-right:1px solid #d4ddea;padding-right:11px;line-height:22px;color:#314763}
+@media(max-width:720px){.phone-no input{padding-left:65px}}

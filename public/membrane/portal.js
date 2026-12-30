@@ -32,11 +32,14 @@ function identityChanged(){
 }
 if(identitySync)identitySync.onmessage=()=>identityChanged();
 window.addEventListener('pageshow',e=>{if(e.persisted)identityChanged()});
-async function api(path,data={},binary=false){
+async function api(path,data={},binary=false,retry=0){
  if(publicTrial&&path==='files/add'&&new Blob([JSON.stringify(data)]).size>4049900)throw Error('远程试用仅限模拟资料，单次提交请控制在 3 MB 内。');
  if(invalidated)throw Error('登录账号已变化，请重新登录');
  if(path!=='auth/me'||u)data={...data,_actor:u?.id||''};
  let r;try{r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'})}catch{throw Error('连接中断。请保留页面，网络恢复后重试。')}
+ if(publicTrial&&[502,503,504].includes(r.status)&&retry===0&&['auth/me','portfolio/list','projects/list','projects/get','files/list','permits/list','portfolio/get'].includes(path)){
+  await new Promise(resolve=>setTimeout(resolve,700));return api(path,data,binary,1)
+ }
  if(r.ok&&binary)return r.blob();
  let o;try{o=await r.json()}catch{throw Error('服务暂时不可用，请稍后重试。')}
  if(!r.ok){if(r.status===503&&o.offline&&['auth/me','portfolio/list'].includes(path)&&!u)return {items:[],user:null,experience:true,registrationEnabled:true,offline:true};if(r.status===401&&(u||o.error==='登录账号已变化，请重新登录'))identityChanged();throw Error(o.error||'操作未完成')}return o
@@ -56,7 +59,8 @@ function login(mode='login',phone=false){
  ${invited?field("内部邀请码","invite","","text","required"):!first?`<div class="seg">${button('acct','账号密码',!phone?'on':'')}${button('phone','短信验证码',phone?'on':'')}</div>`:''}
  ${phone&&!sms?'<p class="notice">中心还未开通短信，暂时请用账号密码。</p>':''}
  ${reg||first?field('姓名','name','','text','required maxlength="40" autocomplete="name"'):''}
- ${phone?field('手机号','phone','','tel','autocomplete="tel" inputmode="tel" required pattern="1[3-9][0-9]{9}" placeholder="中国大陆手机号"')+`<div class="code">${field('验证码','code','','text','inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"')}${button('send','获取验证码','',sms?'':'disabled')}</div>`:field(reg||first?'账号':'账号或已验证手机','account','','text','required autocomplete="username" maxlength="32" placeholder="'+(reg||first?'字母开头，4 至 32 位':'输入登录账号')+'"')}
+ ${phone?'<div class="phone-no">'+field('手机号','phone','','tel','autocomplete="tel-national" inputmode="tel" maxlength="15" required pattern="([+]86 ?)?1[3-9][0-9]{9}" placeholder="中国大陆手机号"')+'<span>+86</span></div>'+`<div class="code">${field('验证码','code','','text','inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"')}${button('send','获取验证码','',sms?'':'disabled')}</div>`:field(reg||first?'账号':'账号或已验证手机','account','','text','required autocomplete="username" maxlength="32" placeholder="'+(reg||first?'字母开头，4 至 32 位':'输入登录账号')+'"')}
+ ${phone&&sms?'<small>验证码 5 分钟内有效，请勿转发。</small>':''}
  ${!phone||reg?field('密码','password','','password','required minlength="10" maxlength="128" autocomplete="'+(reg||first?'new-password':'current-password')+'" placeholder="至少 10 位"'):''}
  <p class="danger" role="alert" hidden></p><button class="primary full" ${conf.offline||phone&&!sms?'disabled':''}>${title}${ico('arrow')}</button>
  ${!first&&!invited&&!reg?button('internal','接受内部邀请','link full'):''}${first?'':reg||invited?button('login','已有账号，去登录','link full'):(conf.registrationEnabled||sms)?button('register','首次申报，注册账号','link full'):''}</form></section>`
@@ -352,9 +356,12 @@ async function run(a,b){
  if(a==='download'){let f=files.find(x=>x.id===id),link=document.createElement('a');link.href=URL.createObjectURL(await rawFile(f));link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);return}
  if(page==='login'){
   let mode=$('#auth').dataset.mode;
-  if(a==='send'){let phone=$('#auth input[name=phone]').value;let r=await api('auth/send',{phone,purpose:mode});let n=r.retryAfter||60;b.dataset.hold='1';b.disabled=true;say('请查看手机验证码');let countdown=setInterval(()=>{b.textContent=--n+' 秒后重发';if(n<=0){clearInterval(countdown);delete b.dataset.hold;b.disabled=false;b.textContent='获取验证码'}},1000);return}
+  if(a==='send'){
+  let input=$('#auth input[name=phone]');input.value=input.value.trim().replace(/^[+]86 ?/,'');
+  if(!input.reportValidity())return;
+  let phone=input.value;let r=await api('auth/send',{phone,purpose:mode});let n=r.retryAfter||60;b.dataset.hold='1';b.disabled=true;say('请查看手机验证码');let countdown=setInterval(()=>{b.textContent=--n+' 秒后重发';if(n<=0){clearInterval(countdown);delete b.dataset.hold;b.disabled=false;b.textContent='获取验证码'}},1000);return}
   if(a==='showcase')return showcase();
-  return login(['register','login','internal'].includes(a)?a:mode,a==='phone'||(a==='register'&&!conf.registrationEnabled))
+  return login(['register','login','internal'].includes(a)?a:mode,a==='phone'||(a==='register'&&(conf.smsEnabled||!conf.registrationEnabled)))
  }
  if(['home','logout','tab','brief','refreshDetail','reviewTab'].includes(a)&&!safeLeave())return;
  if(a==='packet'&&safeLeave()){filterDocs=null;return contest()}
@@ -453,7 +460,7 @@ document.addEventListener('change',e=>{
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 async function showcase(){
  page='public';p=null;u=null;tab='';turns=[];sources=[];
- const r=await api('portfolio/list');window.showPortfolio({items:r.items,login:()=>login(),register:()=>login('register',!conf.registrationEnabled),help:()=>helper().catch(error)})
+ const r=await api('portfolio/list');window.showPortfolio({items:r.items,login:()=>login(),register:()=>login('register',!!conf.smsEnabled||!conf.registrationEnabled),help:()=>helper().catch(error)})
 }
 async function contest(){
  if(!staff()||!conf.local)return;
@@ -472,7 +479,7 @@ function packetRows(c){
  rows.push(`<div class="file"><div><b>${h(d.file)}</b></div><div>${button('source','检索文本','link','data-id="c'+i+'"')}<a target="_blank" rel="noopener" href="/contest/proof/${i}">PDF · ${d.count} 页</a><a href="/contest/asset/${i}" download>原件</a></div></div>`)});
  $('#number').textContent=(filterDocs?filterDocs.id+' · ':'')+rows.length+' 份';$('#docs').innerHTML=rows.join('')||'<p>未找到匹配文件。</p>'
 }
-window.addEventListener('focus',()=>{if(u&&!busy&&!invalidated)api('auth/me').catch(()=>{})});
+window.addEventListener('focus',()=>{if(u&&!busy&&!invalidated&&!publicTrial)api('auth/me').catch(()=>{})});
 async function begin(){
  conf=await api('auth/me');u=conf.user;
  if(u)return home();
@@ -480,11 +487,11 @@ async function begin(){
  if(location.hash==='#login-en'||location.hash==='#register-en'){
   if(!I18n.en())I18n.toggle();history.replaceState(null,'','/'+location.hash.replace('-en',''))
  }
- if(location.hash==='#login'||location.hash==='#register'){let mode=location.hash.slice(1);history.replaceState(null,'','/');return login(mode,mode==='register'&&!conf.registrationEnabled)}
+ if(location.hash==='#login'||location.hash==='#register'){let mode=location.hash.slice(1);history.replaceState(null,'','/');return login(mode,mode==='register'&&(conf.smsEnabled||!conf.registrationEnabled))}
  return showcase()
 }
 setInterval(async()=>{
- if(!u||document.hidden||busy||invalidated)return;
+ if(!u||document.hidden||busy||invalidated||dialog.open)return;
  let n=view;
  try{
  let r=await api('projects/list');if(view!==n||busy)return;

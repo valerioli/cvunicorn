@@ -56,7 +56,7 @@ async function receive(cache:Cache,raw:Buffer,req:Request,reply:boolean){
   if(!portal)return bad();
   await cache.set(prefix+"online",notice,{ttl:46});
   const since=Date.now();
-  while(Date.now()-since<16500){
+  while(Date.now()-since<7300){
     const candidates=await Promise.all(slots.map(i=>cache.get(portal.session+i))) as (Note|null)[];
     const i=candidates.findIndex(p=>p&&p.expires>Date.now()&&/^[a-f0-9]{48}$/.test(p.id));
     if(i>=0){
@@ -65,7 +65,7 @@ async function receive(cache:Cache,raw:Buffer,req:Request,reply:boolean){
       await cache.set(portal.session+i,{id:p.id,expires:0},{ttl:4});
       return new Response(new Uint8Array(data),{headers:{...headers,"content-type":"application/octet-stream","x-id":p.id}});
     }
-    await sleep(850);
+    await sleep(650);
   }
   return new Response(null,{status:204,headers});
 }

@@ -354,6 +354,12 @@ English · 英文版（选填）|English version (optional)
 项目方工作台|Applicant workspace
 中心工作台|Center workspace
 技术评审|Technical review
+验证码 5 分钟内有效，请勿转发。|The code expires in 5 minutes. Keep it private.
+验证码错误或已失效|Your code is incorrect or has expired.
+手机号尚未开通，请先注册或联系中心|Register this number first or contact the center.
+手机号验证服务暂不可用|Phone verification is unavailable.
+请填写正确的 11 位手机号并选择登录或注册|Enter a mainland Chinese mobile number with 11 digits.
+验证码校验暂不可用，请稍后再试|Verification is unavailable. Please try again later.
 远程试用仅限模拟资料，单次提交请控制在 3 MB 内。|Remote trial for sample data only. Keep each upload under 3 MB.
 当前为模拟体验，请勿上传真实资料。|Sample workspace. Do not upload personal or confidential information.
 中心当前离线，暂时不能登录或提交。|The center is offline. Sign-in and submissions are temporarily unavailable.
