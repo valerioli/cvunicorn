@@ -10,7 +10,7 @@ const domain = "membrane.cvunicorn.com";
 const cacheKey = "cvunicorn-membrane-preview-1";
 const headers = {"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff"};
 const bad = (status = 403) => Response.json({error:"没有访问权限"}, {status,headers});
-const unavailable = () => Response.json({offline:true,error:"中心连接暂时中断，请稍后重试。"}, {status:503,headers});
+const unavailable = (stage="connection") => Response.json({offline:true,stage,error:"中心连接暂时中断，请稍后重试。"}, {status:503,headers});
 type Notice={claim:string;signature:string};
 const publicKey = (key:string) => createPublicKey({key:Buffer.from(key,"base64"),type:"spki",format:"der"});
 function valid(entry:Notice){
@@ -33,6 +33,7 @@ export async function POST(req:Request,ctx:{params:Promise<{action:string[]}>}){
   if(Number(req.headers.get("content-length"))>limit)return Response.json({error:"远程试用仅限模拟资料，单次提交请控制在 3 MB 内。"},{status:413,headers});
   const bytes=Buffer.from(await req.arrayBuffer());
   if(bytes.length>limit||bytes.length===0)return bad(413);
+  let stage="cache";
   try{
     const cache=getCache();
     if(notice){
@@ -41,8 +42,12 @@ export async function POST(req:Request,ctx:{params:Promise<{action:string[]}>}){
       await cache.set(cacheKey,entry,{ttl:150});
       return Response.json({ok:true},{headers});
     }
-    const entry=valid(await cache.get(cacheKey) as Notice);
-    if(!entry)return unavailable();
+    const cached=await cache.get(cacheKey);
+    if(!cached)return unavailable("idle");
+    stage="ticket";
+    const entry=valid(cached as Notice);
+    if(!entry)return unavailable("expired");
+    stage="request";
     const token=(req.headers.get("cookie")||"").match(/(?:^|;\s*)__Host-mem_sid=([A-Za-z0-9_-]{20,128})(?:;|$)/)?.[1]||"";
     const ip=(req.headers.get("x-vercel-forwarded-for")||req.headers.get("x-real-ip")||"").split(",")[0].trim();
     const meta=Buffer.from(JSON.stringify({ts:Date.now(),path,token,ip:/^[\da-fA-F.:]{3,50}$/.test(ip)?ip:"unknown"})+"\n");
@@ -53,9 +58,11 @@ export async function POST(req:Request,ctx:{params:Promise<{action:string[]}>}){
     cipher.setAAD(Buffer.from("membrane/request/1"));
     const enc=Buffer.concat([cipher.update(meta),cipher.update(bytes),cipher.final(),cipher.getAuthTag()]);
     const body=Buffer.concat([publicEncrypt({key:entry.key,oaepHash:"sha256"},key),iv,enc]);
+    stage="relay";
     const upstream=await fetch(entry.url,{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(26000),
       headers:{"Content-Type":"application/octet-stream"},body:new Uint8Array(body)});
-    if(!upstream.ok)return unavailable();
+    if(!upstream.ok)return unavailable("link-"+upstream.status);
+    stage="reply";
     const wire=Buffer.from(await upstream.arrayBuffer());
     const decrypt=createDecipheriv("aes-256-gcm",key,wire.subarray(0,12));
     decrypt.setAAD(Buffer.from("membrane/reply/1"));decrypt.setAuthTag(wire.subarray(-16));
@@ -69,5 +76,5 @@ export async function POST(req:Request,ctx:{params:Promise<{action:string[]}>}){
       response.set("Set-Cookie","__Host-mem_sid="+session+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age="+(session?43200:0));
     }
     return new Response(new Uint8Array(plain.subarray(sep+1)),{status,headers:response});
-  }catch{return unavailable()}
+  }catch{return unavailable(stage)}
 }
