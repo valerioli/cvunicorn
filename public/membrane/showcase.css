@@ -196,3 +196,15 @@ body.showcase {
 @media(prefers-reduced-motion:reduce){
   .showcase .pf-sheet,.showcase .pf-sheet * {animation:none;transition:none;}
 }
+
+.showcase .pf-nav>div{align-items:center;gap:clamp(14px,1.8vw,28px)}
+.showcase .pf-nav .pf-signup{background:#153457;color:#fff;padding:0 17px;border-radius:22px;min-height:38px;white-space:nowrap}
+.showcase .pf-nav .pf-signup:hover{color:white;background:#26568b}
+.showcase .pf-nav [data-pf=language]{font-weight:600;border-bottom:1px solid #8b99a9;min-height:24px}
+@media(max-width:780px){
+ .showcase .pf-nav{display:flex;justify-content:space-between;padding:10px 4%}
+ .showcase .pf-nav>button:first-child{display:none}
+ .showcase .pf-nav>div{gap:14px}
+ .showcase .pf-nav .pf-signup{min-height:36px;padding:0 14px}
+}
+@media(max-width:365px){.showcase .pf-nav .pf-brand small{display:none}.showcase .pf-nav>div{gap:10px}}

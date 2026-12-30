@@ -12,6 +12,7 @@
     "test:browser": "node tests/browser.cjs"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.9",
     "mammoth": "^1.12.0",
     "next": "^16.2.11",
     "pdf-parse": "^2.4.5",

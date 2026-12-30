@@ -160,7 +160,7 @@
         t('项目选集','Projects')+'</button><button class="pf-brand" data-pf="home" aria-label="'+t('膜研首页','Membrane home')+
         '"><img src="/mark.svg" alt="" width="27" height="28"><span>膜研<small>MEMBRANE</small></span></button>'+
         '<div><button data-pf="language" lang="'+t('en','zh-CN')+'" aria-label="'+t('Switch to English','切换至中文')+
-        '">'+t('EN','中文')+'</button><button data-pf="login">'+svg('user')+t('登录','Sign in')+'</button></div></nav>';
+        '">'+t('EN','中文')+'</button><button data-pf="login">'+svg('user')+t('登录','Sign in')+'</button><button data-pf="register" class="pf-signup">'+t('项目方注册','Register')+'</button></div></nav>';
       main.innerHTML='<div class="pf-sheet">'+(selected===null?index():article(selected))+
         '<footer><span>'+t('膜研 · 先进膜材概念验证','MEMBRANE · Advanced membrane validation')+'</span>'+
         '<button data-pf="register">'+t('项目申报','Apply')+svg('arrow')+'</button></footer>'+
@@ -196,8 +196,8 @@
       switch(button.dataset.pf){
         case 'index': return back();
         case 'home': return home();
-        case 'login': document.documentElement.lang='zh-CN'; return login?.();
-        case 'register': document.documentElement.lang='zh-CN'; return register?.();
+        case 'login': return login?.();
+        case 'register': return register?.();
         case 'help': return help?.();
         case 'language':
           en=!en;
