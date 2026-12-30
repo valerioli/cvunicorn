@@ -14,7 +14,7 @@ html:lang(zh){--mono:'JetBrains Mono',ui-monospace,Menlo,"PingFang SC","Microsof
 html:lang(zh) body{font-family:var(--mono),var(--vl-sans)}
 html:lang(zh) .bio p,html:lang(zh) .ds,html:lang(zh) .lede,html:lang(zh) .about p,html:lang(zh) .feat p,html:lang(zh) .kind,html:lang(zh) .sum,html:lang(zh) .quote,html:lang(zh) .pts{line-height:1.85;letter-spacing:.015em;font-family:var(--vl-sans)}
 html:lang(zh) .bio p{max-width:42em;text-wrap:pretty}
-html:lang(zh) .role{letter-spacing:.08em;text-transform:none}
+html:lang(zh) .role{letter-spacing:.08em;text-transform:none;text-wrap:balance}
 html:lang(zh) .bio .mk{font-weight:600;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 html:lang(zh) .topin .nav{font:600 14px/1.5 var(--vl-sans);letter-spacing:.05em}
 html:lang(zh) :is(.sectitle,.vibe-h,.head h1,.hero h1:not(.name),.row .ti,.write .wt,.about .big){font-family:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;letter-spacing:.01em}
@@ -70,7 +70,11 @@ export const positionScript = `
   const nav = document.querySelector('.vl-lang');
   if (!nav) return;
   const key = 'vl-reading:' + location.pathname;
-  const marks = () => Array.from(document.querySelectorAll('.bio p, .work, .blk, .cell, .write, .feat, .grouphead, .row, .panel, .about, footer'));
+  const marks = () => Array.from(document.querySelectorAll('.bio p, .work, .blk, .gphoto, .cell, .write, .feat, .grouphead, .row, .panel, .about, footer'));
+  function edge(el) {
+    const transform = getComputedStyle(el).transform;
+    return el.getBoundingClientRect().top - (transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42);
+  }
   const top = () => document.querySelector('.top').getBoundingClientRect().bottom;
   try {
     const mark = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -78,7 +82,7 @@ export const positionScript = `
     if (mark && Date.now()-mark.time < 30000 && mark.url === location.search) {
       const target = marks()[mark.index];
       if (target) {
-        const restore = () => window.scrollBy({top:target.getBoundingClientRect().top-top()-mark.offset,behavior:'instant'});
+        const restore = () => window.scrollBy({top:edge(target)-top()-mark.offset,behavior:'instant'});
         restore();
         window.addEventListener('pageshow', () => requestAnimationFrame(restore), {once:true});
       }
@@ -94,9 +98,15 @@ export const positionScript = `
     if (scrollY < 40) return;
     const y = top();
     const blocks = marks();
-    const index = blocks.findIndex(el => el.getBoundingClientRect().bottom > y+24 && !el.matches('.blk:has(.work, .cell, .write, .feat)'));
+    let index = -1, offset = Infinity;
+    blocks.forEach((el,i) => {
+      const dy = edge(el)-y;
+      if (dy < innerHeight-y && dy+el.offsetHeight > 0 && Math.abs(dy) < Math.abs(offset)) {
+        index = i;
+        offset = dy;
+      }
+    });
     if (index < 0) return;
-    const offset = blocks[index].getBoundingClientRect().top-y;
     try {
       sessionStorage.setItem(key, JSON.stringify({index,offset,time:Date.now(),url:url.search}));
     } catch {}
