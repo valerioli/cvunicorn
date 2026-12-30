@@ -358,6 +358,28 @@ English · 英文版（选填）|English version (optional)
 项目方工作台|Applicant workspace
 中心工作台|Center workspace
 技术评审|Technical review
+在本机保持登录 7 天|Stay signed in for 7 days on this computer
+手机号登录 / 注册|Sign in or join
+项目方手机登录|Sign in with a phone
+首次验证后自动注册。再次登录即可查看项目进度。|Your first verification creates your account. Sign in again to track your project.
+进入我的项目|Go to my projects
+中心人员与专家入口|Staff and reviewers
+内部登录|Staff sign-in
+返回内部登录|Back to staff sign-in
+体验账号登录|Sample workspace
+仅限中心工作人员与受邀专家。|For center staff and invited reviewers.
+请填写中心发给你的内部邀请码。|Enter the invitation code sent by the center.
+短信验证暂不可用，请稍后重试。|SMS verification is unavailable. Try again later.
+我的资料|My profile
+基本信息|Profile
+选填。下次申报会自动带入，你可以随时修改。|Optional. These details prefill new applications. You can edit them at any time.
+如何称呼你|Preferred name
+团队或机构|Team or organization
+职务或项目分工|Role
+保存资料|Save profile
+稍后再填|Skip for now
+请使用手机验证码登录|Sign in with your mobile number
+项目联系人|Project contact
 验证码 5 分钟内有效，请勿转发。|The code expires in 5 minutes. Keep it private.
 验证码错误或已失效|Your code is incorrect or has expired.
 手机号尚未开通，请先注册或联系中心|Register this number first or contact the center.

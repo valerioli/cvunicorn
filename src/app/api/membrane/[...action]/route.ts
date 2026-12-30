@@ -38,7 +38,7 @@ async function read(cache:Cache,key:string,n:number) {
   if(parts.some(x=>typeof x!=="string"))throw Error("Missing");
   return Buffer.concat(parts.map(part=>Buffer.from(part as string,"base64")));
 }
-const allowed=/^(?:auth\/(?:login|logout|me|register|send)|projects\/[a-z]+|portfolio\/[a-z]+|permits\/[a-z]+|files\/(?:list|add|open|pages|remove)|invite|accept|recall|remember|ask)$/;
+const allowed=/^(?:auth\/(?:login|logout|me|phone|profile|send)|projects\/[a-z]+|portfolio\/[a-z]+|permits\/[a-z]+|files\/(?:list|add|open|pages|remove)|invite|accept|recall|remember|ask)$/;
 async function receive(cache:Cache,raw:Buffer,req:Request,reply:boolean){
   const claim=req.headers.get("x-center-claim")||"",signature=req.headers.get("x-center-signature")||"";
   if(claim.length>1600||!verify(null,Buffer.from(claim),publicKey(signer),Buffer.from(signature,"base64")))return bad();

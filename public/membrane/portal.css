@@ -48,3 +48,14 @@ html:lang(en) .board .coltitle h3{font-size:15px}
 .phone-no{position:relative}.phone-no input{padding-left:68px}
 .phone-no>span{position:absolute;bottom:11px;left:16px;border-right:1px solid #d4ddea;padding-right:11px;line-height:22px;color:#314763}
 @media(max-width:720px){.phone-no input{padding-left:65px}}
+
+.login .minor{margin-top:20px;color:#617189;border:0;background:transparent;font-size:13px;font-weight:400}
+.login .minor:hover{color:#124aae;text-decoration:underline}
+.auth .code+small,.auth .trial{display:block;font-size:12px}
+.auth .code+small{margin-top:6px}.auth .trial{margin:13px auto 0;text-align:center;color:#6d624d}
+#basics:not(:empty){background:#fff;border-radius:14px;padding:22px 26px;margin:0 0 20px;border:1px solid #dce6ef}
+.profile-editor h2{font-size:19px}.profile-editor p{color:#50627a;font-size:14px}
+.profile-editor .person-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.profile-editor .person-grid label{min-width:0}.profile-editor .row.tools{margin-top:16px;justify-content:flex-start}
+@media(max-width:720px){.profile-editor .person-grid,dialog .profile-editor .person-grid{grid-template-columns:1fr;gap:8px}
+ #basics:not(:empty){padding:15px}.profile-editor .person-grid label{margin:0}.profile-editor .row.tools{flex-wrap:wrap}}
